@@ -1,0 +1,94 @@
+// Three languages: English (en), Hindi (hi) and Hinglish (hl, Hindi in Roman letters).
+// Strings are added as {key: [en, hi, hl]}. A missing translation falls back to English.
+const L = {en: 0, hi: 1, hl: 2};
+const S = {};
+let lang = 'en';
+const subs = new Set();
+export const LANGS = [['en', 'English'], ['hi', 'हिन्दी'], ['hl', 'Hinglish']];
+export function add(dict) { for (const k in dict) S[k] = dict[k]; }
+export function t(key, p) {
+  const e = S[key];
+  let s = e ? (e[L[lang]] ?? e[0]) : key;
+  if (Array.isArray(s)) s = s[0];
+  if (p) s = s.replace(/\{(\w+)\}/g, (_, k) => p[k] ?? '');
+  return s;
+}
+export const has = key => key in S;
+export function getLang() { return lang; }
+export function setLang(l) {
+  lang = L[l] != null ? l : 'en';
+  document.documentElement.lang = lang === 'hi' ? 'hi' : 'en';
+  document.documentElement.dataset.lang = lang;
+  for (const f of subs) f(lang);
+}
+export const onLang = f => { subs.add(f); return () => subs.delete(f); };
+/** Pick from an inline triple: tri(['Stop', 'स्टॉप', 'Stop']) */
+export const tri = a => Array.isArray(a) ? (a[L[lang]] ?? a[0]) : a;
+
+add({
+  'app.tag': ['Learn · Research · Practise', 'सीखें · जाँचें · अभ्यास करें', 'Seekho · Research · Practice'],
+  'nav.home': ['Home', 'होम', 'Home'],
+  'nav.discover': ['Discover', 'खोजें', 'Discover'],
+  'nav.analysis': ['AI Analysis', 'AI विश्लेषण', 'AI Analysis'],
+  'nav.trade': ['Paper Trading', 'पेपर ट्रेडिंग', 'Paper Trading'],
+  'nav.learn': ['Learn', 'सीखें', 'Seekho'],
+  'nav.portfolio': ['Portfolio', 'पोर्टफ़ोलियो', 'Portfolio'],
+  'nav.engine': ['Engine room', 'इंजन रूम', 'Engine room'],
+  'nav.settings': ['Settings', 'सेटिंग्स', 'Settings'],
+  'mode.beginner': ['Beginner', 'शुरुआती', 'Beginner'],
+  'mode.advanced': ['Advanced', 'एडवांस्ड', 'Advanced'],
+  'mode.label': ['Experience mode', 'अनुभव मोड', 'Experience mode'],
+  'explain.btn': ['Explain simply', 'आसान भाषा में समझाएँ', 'Simple mein samjhao'],
+  'explain.on': ['Simple explanations are on', 'आसान व्याख्या चालू है', 'Simple explanations on hain'],
+  'explain.off': ['Simple explanations are off', 'आसान व्याख्या बंद है', 'Simple explanations off hain'],
+  'theme.dark': ['Dark', 'डार्क', 'Dark'], 'theme.light': ['Light', 'लाइट', 'Light'],
+  'market.india': ['Indian stocks', 'भारतीय शेयर', 'Indian stocks'],
+  'market.crypto': ['Crypto', 'क्रिप्टो', 'Crypto'],
+  'market.demo': ['Demo market', 'डेमो मार्केट', 'Demo market'],
+  'market.both': ['Both', 'दोनों', 'Dono'],
+  'status.nseOpen': ['NSE open', 'NSE खुला है', 'NSE open hai'],
+  'status.nseClosed': ['NSE closed', 'NSE बंद है', 'NSE band hai'],
+  'status.opensIn': ['opens {when}', '{when} खुलेगा', '{when} khulega'],
+  'status.closesAt': ['closes 3:30 PM', '3:30 PM पर बंद होगा', '3:30 PM pe band hoga'],
+  'status.crypto': ['Crypto 24/7', 'क्रिप्टो 24/7', 'Crypto 24/7'],
+  'status.cryptoLive': ['Crypto live', 'क्रिप्टो लाइव', 'Crypto live'],
+  'status.cryptoDelayed': ['Crypto from last update', 'क्रिप्टो पिछले अपडेट से', 'Crypto last update se'],
+  'status.weekend': ['Weekend', 'सप्ताहांत', 'Weekend'],
+  'status.holiday': ['Holiday: {name}', 'छुट्टी: {name}', 'Chhutti: {name}'],
+  'status.nodata': ['No fresh prices today', 'आज ताज़ा भाव नहीं आए', 'Aaj fresh prices nahi aaye'],
+  'data.stocksUpdated': ['Stock prices updated {ago} (delayed)', 'शेयर भाव {ago} अपडेट हुए (देरी से)', 'Stock prices {ago} update hue (delayed)'],
+  'data.delayedNote': ['Stock prices are free, delayed Yahoo Finance quotes, refreshed about every 5 minutes in market hours. Not for real trading.', 'शेयर भाव Yahoo Finance के मुफ़्त, देरी वाले भाव हैं, बाज़ार के समय लगभग हर 5 मिनट में ताज़ा होते हैं। असली ट्रेडिंग के लिए नहीं।', 'Stock prices Yahoo Finance ke free, delayed quotes hain, market time mein lagbhag har 5 minute refresh hote hain. Real trading ke liye nahi.'],
+  'time.justNow': ['just now', 'अभी-अभी', 'abhi abhi'],
+  'time.minAgo': ['{n} min ago', '{n} मिनट पहले', '{n} min pehle'],
+  'time.hrAgo': ['{n} h ago', '{n} घंटे पहले', '{n} ghante pehle'],
+  'time.dayAgo': ['{n} days ago', '{n} दिन पहले', '{n} din pehle'],
+  'c.close': ['Close', 'बंद करें', 'Close'], 'c.cancel': ['Cancel', 'रद्द करें', 'Cancel'], 'c.back': ['Back', 'पीछे', 'Back'],
+  'c.next': ['Next', 'आगे', 'Aage'], 'c.skip': ['Skip', 'छोड़ें', 'Skip'], 'c.done': ['Done', 'हो गया', 'Ho gaya'],
+  'c.save': ['Save', 'सेव करें', 'Save'], 'c.reset': ['Reset', 'रीसेट', 'Reset'], 'c.search': ['Search', 'खोजें', 'Search'],
+  'c.seeAll': ['See all', 'सब देखें', 'Sab dekho'], 'c.learnMore': ['Learn more', 'और जानें', 'Aur jaano'],
+  'c.loading': ['Loading…', 'लोड हो रहा है…', 'Load ho raha hai…'], 'c.retry': ['Try again', 'फिर कोशिश करें', 'Phir try karo'],
+  'c.yes': ['Yes', 'हाँ', 'Haan'], 'c.no': ['No', 'नहीं', 'Nahi'], 'c.confirm': ['Confirm', 'पक्का करें', 'Confirm'],
+  'c.edit': ['Edit', 'बदलें', 'Edit'], 'c.download': ['Download', 'डाउनलोड', 'Download'], 'c.copy': ['Copy', 'कॉपी', 'Copy'], 'c.copied': ['Copied', 'कॉपी हो गया', 'Copy ho gaya'],
+  'c.price': ['Price', 'भाव', 'Price'], 'c.change': ['Change', 'बदलाव', 'Change'], 'c.today': ['Today', 'आज', 'Aaj'],
+  'c.shares': ['shares', 'शेयर', 'shares'], 'c.coins': ['coins', 'कॉइन', 'coins'], 'c.units': ['units', 'यूनिट', 'units'],
+  'c.source': ['Source', 'स्रोत', 'Source'], 'c.updated': ['Updated', 'अपडेट', 'Updated'],
+  'c.paperOnly': ['Practice money only. Real-money trading is switched off.', 'सिर्फ़ अभ्यास का पैसा। असली पैसे की ट्रेडिंग बंद है।', 'Sirf practice money. Real-money trading band hai.'],
+  'c.notAdvice': ['Educational only. Not investment advice. Not a SEBI-registered adviser. Most people who day trade lose money.', 'सिर्फ़ सीखने के लिए। निवेश सलाह नहीं। SEBI-पंजीकृत सलाहकार नहीं। ज़्यादातर डे ट्रेडर पैसा गँवाते हैं।', 'Sirf seekhne ke liye. Investment advice nahi. SEBI-registered adviser nahi. Zyada tar day traders paisa gawaate hain.'],
+  'c.simNotPrediction': ['A simulation is not a prediction.', 'सिमुलेशन भविष्यवाणी नहीं है।', 'Simulation prediction nahi hai.'],
+  'greet.morning': ['Good morning', 'सुप्रभात', 'Good morning'], 'greet.afternoon': ['Good afternoon', 'नमस्ते', 'Good afternoon'],
+  'greet.evening': ['Good evening', 'शुभ संध्या', 'Good evening'], 'greet.night': ['Hello', 'नमस्ते', 'Hello'],
+  'w.tf': ['Target first', 'टारगेट पहले', 'Target pehle'], 'w.sf': ['Stop first', 'स्टॉप पहले', 'Stop pehle'], 'w.nei': ['Neither by the close', 'बंद तक कोई नहीं', 'Close tak koi nahi'],
+  'home.noData': ['Market data could not load. Check your connection; nothing below is made up.', 'बाज़ार का डेटा लोड नहीं हुआ। कनेक्शन जाँचें; नीचे कुछ भी गढ़ा नहीं गया है।', 'Market data load nahi hua. Connection check karo; neeche kuch bhi banaya hua nahi hai.'],
+  'disc.notFound': ['We do not follow “{s}”.', 'हम “{s}” को फ़ॉलो नहीं करते।', 'Hum “{s}” ko follow nahi karte.'],
+  'toast.adv': ['Advanced mode: more numbers, tables and controls. Your progress is kept.', 'एडवांस्ड मोड: ज़्यादा अंक, तालिकाएँ और नियंत्रण। आपकी प्रगति सुरक्षित है।', 'Advanced mode: zyada numbers, tables aur controls. Aapki progress safe hai.'],
+  'toast.beg': ['Beginner mode: simpler screens with explanations. Your progress is kept.', 'बिगिनर मोड: समझाने वाली आसान स्क्रीन। आपकी प्रगति सुरक्षित है।', 'Beginner mode: explanation ke saath simple screens. Aapki progress safe hai.'],
+  'data.failed': ['Market data could not load ({e}). Nothing is made up: prices stay empty until it loads.', 'बाज़ार डेटा लोड नहीं हुआ ({e})। कुछ भी बनाया नहीं जाता: लोड होने तक भाव ख़ाली रहेंगे।', 'Market data load nahi hua ({e}). Kuch bhi banaya nahi jaata: load hone tak prices khaali rahenge.'],
+  'state.met': ['Conditions met for a practice setup', 'अभ्यास सेटअप की शर्तें पूरी हैं', 'Practice setup ki conditions poori hain'],
+  'state.waiting': ['Waiting for confirmation', 'पुष्टि का इंतज़ार', 'Confirmation ka wait'],
+  'state.elevated': ['Elevated risk', 'जोखिम ज़्यादा है', 'Risk zyada hai'],
+  'state.failed': ['Conditions failed', 'शर्तें पूरी नहीं हुईं', 'Conditions fail ho gayi'],
+  'state.insufficient': ['Insufficient data', 'डेटा काफ़ी नहीं है', 'Data kaafi nahi hai'],
+  'state.closed': ['Market closed', 'बाज़ार बंद है', 'Market band hai'],
+  'score.label': ['Research score', 'रिसर्च स्कोर', 'Research score'],
+  'score.note': ['A ranking from 0 to 100, not a chance of winning.', '0 से 100 तक की रैंकिंग, जीतने की संभावना नहीं।', '0 se 100 tak ki ranking, jeetne ka chance nahi.']
+});

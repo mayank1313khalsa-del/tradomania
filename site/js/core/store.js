@@ -1,0 +1,30 @@
+// Settings and local persistence. Everything a guest does is kept in this browser's
+// localStorage under the "t2:" prefix. Cross-tab changes arrive through the storage event,
+// and writes that must not interleave (paper orders) go through withLock().
+const P = 't2:';
+const listeners = new Map();
+export const store = {
+  get(k, d) { try { const v = localStorage.getItem(P + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) { console.warn('storage full or blocked', e); return false; } emit(k, v); return true; },
+  del(k) { try { localStorage.removeItem(P + k); } catch (e) {} emit(k, undefined); },
+  keys() { try { return Object.keys(localStorage).filter(k => k.startsWith(P)).map(k => k.slice(P.length)); } catch (e) { return []; } }
+};
+export function on(k, fn) { if (!listeners.has(k)) listeners.set(k, new Set()); listeners.get(k).add(fn); return () => listeners.get(k).delete(fn); }
+export function emit(k, v) { for (const fn of listeners.get(k) || []) try { fn(v); } catch (e) { console.error(e); } for (const fn of listeners.get('*') || []) try { fn(k, v); } catch (e) {} }
+addEventListener('storage', e => { if (e.key && e.key.startsWith(P)) { let v; try { v = e.newValue == null ? undefined : JSON.parse(e.newValue); } catch (x) {} emit(e.key.slice(P.length), v); } });
+
+// One writer at a time across tabs (Web Locks API); a promise chain inside one tab otherwise.
+let chain = Promise.resolve();
+export function withLock(name, fn) {
+  if (navigator.locks && navigator.locks.request) return navigator.locks.request('t2-' + name, {mode: 'exclusive'}, () => fn());
+  const run = chain.then(() => fn());
+  chain = run.catch(() => {});
+  return run;
+}
+
+export const DEFAULT_SETTINGS = {
+  onboarded: false, lang: 'en', theme: 'dark', mode: 'beginner', motion: 'full', explain: false, name: '',
+  markets: 'both', experience: 'beginner', goal: 'learn', homeMarket: 'india', tour: false, analysisPace: 'paced', simN: 10000, seed: 19
+};
+export function settings() { return {...DEFAULT_SETTINGS, ...store.get('settings', {})}; }
+export function setSettings(patch) { const s = {...settings(), ...patch}; store.set('settings', s); return s; }

@@ -1,0 +1,105 @@
+// Tradomania 2.0: app shell, router, top bar, settings toggles and the "Explain simply" layer.
+import {t, setLang, getLang, onLang, LANGS} from './core/i18n.js';
+import {settings, setSettings, on} from './core/store.js';
+import {D, loadSnapshot, startPolling, startCrypto, startDemo, feed, newestStockDay, engineAgeMs} from './core/data.js';
+import {nseStatus, fmtIST, fmtDateIST} from './core/clock.js';
+import {icon} from './ui/icons.js';
+import {sheet, sheetHead, toast, $} from './ui/dom.js';
+import {ago, esc} from './core/util.js';
+import {explainTerm} from './content/glossary.js';
+import {paperBoot} from './core/paperctl.js';
+
+const ROUTES = {
+  home: () => import('./pages/home.js'), discover: () => import('./pages/discover.js'), analysis: () => import('./pages/analysis.js'),
+  trade: () => import('./pages/trade.js'), learn: () => import('./pages/learn.js'), portfolio: () => import('./pages/portfolio.js'),
+  engine: () => import('./pages/engine.js'), settings: () => import('./pages/settings.js')
+};
+const NAV = [['home', 'home', 'nav.home'], ['discover', 'discover', 'nav.discover'], ['analysis', 'ai', 'nav.analysis'], ['trade', 'trade', 'nav.trade'], ['learn', 'learn', 'nav.learn'], ['portfolio', 'portfolio', 'nav.portfolio']];
+// links from the old one-page site keep working
+const LEGACY = {picks: 'home', book: 'portfolio/engine', desks: 'engine', market: 'discover', search: 'discover', planner: 'analysis', rules: 'settings', claude: 'engine'};
+
+let cleanup = null, current = '';
+const view = () => $('#view');
+
+export function applySettings(s = settings()) {
+  const r = document.documentElement;
+  r.dataset.theme = s.theme; r.dataset.mode = s.mode; r.dataset.motion = s.motion === 'reduced' ? 'reduced' : 'full';
+  r.dataset.explain = s.explain ? 'on' : 'off';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', s.theme === 'light' ? '#f4f6fb' : '#060a14');
+  if (getLang() !== s.lang) setLang(s.lang);
+}
+
+function shell() {
+  const s = settings();
+  document.body.innerHTML = `
+  <a href="#view" class="sr" style="position:absolute;left:8px;top:8px;z-index:100">Skip to content</a>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#/home" aria-label="Tradomania home"><span class="logo">${icon('spark')}</span><span><b>Tradomania</b><i>2.0</i></span></a>
+      <div class="statuspill" id="statuspill" aria-live="off"></div>
+      <div class="modeswitch" role="group" aria-label="${esc(t('mode.label'))}" id="modesw">
+        <button type="button" data-mode="beginner" aria-pressed="${s.mode === 'beginner'}">${esc(t('mode.beginner'))}</button>
+        <button type="button" data-mode="advanced" aria-pressed="${s.mode === 'advanced'}">${esc(t('mode.advanced'))}</button>
+      </div>
+      <button class="iconbtn" id="langbtn" aria-label="Language">${icon('globe')}</button>
+      <button class="iconbtn" id="themebtn" aria-label="Theme">${icon(s.theme === 'light' ? 'moon' : 'sun')}</button>
+      <a class="iconbtn" href="#/settings" aria-label="${esc(t('nav.settings'))}">${icon('settings')}</a>
+    </header>
+    <nav class="tabbar" aria-label="Main">${NAV.map(([r, ic, k]) => `<a href="#/${r}" data-r="${r}" class="${r === 'analysis' ? 'ai' : ''}">${icon(ic)}<span>${esc(t(k))}</span></a>`).join('')}</nav>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <button class="explainfab" id="explainfab" aria-pressed="${s.explain}">${icon('bulb')}<span>${esc(t('explain.btn'))}</span></button>`;
+  $('#modesw').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b) return; const ns = setSettings({mode: b.dataset.mode}); applySettings(ns); for (const x of $('#modesw').children) x.setAttribute('aria-pressed', x.dataset.mode === ns.mode); toast(t(ns.mode === 'advanced' ? 'toast.adv' : 'toast.beg'), 'info', 2600); });
+  $('#themebtn').addEventListener('click', () => { const ns = setSettings({theme: settings().theme === 'light' ? 'dark' : 'light'}); applySettings(ns); $('#themebtn').innerHTML = icon(ns.theme === 'light' ? 'moon' : 'sun'); });
+  $('#langbtn').addEventListener('click', langSheet);
+  $('#explainfab').addEventListener('click', () => { const ns = setSettings({explain: !settings().explain}); applySettings(ns); $('#explainfab').setAttribute('aria-pressed', ns.explain); toast(t(ns.explain ? 'explain.on' : 'explain.off'), 'info', 2200); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-term]'); if (b) { e.preventDefault(); explainTerm(b.dataset.term); } });
+  statusPill(); setInterval(statusPill, 15000);
+}
+export function langSheet() {
+  const s = sheet(sheetHead(t('lang.title')) + `<div class="choice">${LANGS.map(([k, l]) => `<button type="button" data-l="${k}" aria-pressed="${k === getLang()}"><span class="em">${k === 'en' ? 'Aa' : k === 'hi' ? 'अ' : 'Hi'}</span><div><b>${l}</b><span>${k === 'en' ? 'English' : k === 'hi' ? 'हिन्दी में' : 'Hindi + English mix'}</span></div></button>`).join('')}</div>`);
+  s.el.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; const ns = setSettings({lang: b.dataset.l}); applySettings(ns); s.close(); rerender(); });
+}
+
+export function statusText() {
+  const st = nseStatus(new Date(), newestStockDay() || null);
+  const nse = st.open ? `<span class="dot on"></span>${esc(t('status.nseOpen'))}` : `<span class="dot"></span>${esc(t('status.nseClosed'))}${st.phase === 'holiday' ? ' · ' + esc(st.holiday) : ''}`;
+  const live = feed.state === 'live' || feed.state === 'rest';
+  return {st, html: `${nse} · ${esc(fmtIST(new Date()))} IST · <span class="dot ${live ? 'cy' : feed.state === 'offline' ? 'rd' : ''}"></span>${esc(t(live ? 'status.cryptoLive' : 'status.crypto'))}`};
+}
+function statusPill() { const el = $('#statuspill'); if (el) el.innerHTML = statusText().html; }
+
+async function route() {
+  let h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+  if (LEGACY[h]) { location.replace('#/' + LEGACY[h]); return; }
+  if (h && !h.includes('/') && !ROUTES[h] && /^[A-Z0-9&^.\-]+$/i.test(h)) { location.replace('#/analysis/' + h); return; }   // old "#SYMBOL" links
+  const [name, ...rest] = (h || 'home').split('/');
+  const key = ROUTES[name] ? name : 'home';
+  for (const a of document.querySelectorAll('.tabbar a')) { if (a.dataset.r === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  const mod = await ROUTES[key]();
+  if (typeof cleanup === 'function') { try { cleanup(); } catch (e) {} }
+  const v = view(), same = current === key;
+  const swap = () => { v.innerHTML = ''; v.classList.remove('view-enter'); void v.offsetWidth; v.classList.add('view-enter'); cleanup = mod.render(v, rest); };
+  if (!same && document.startViewTransition && settings().motion !== 'reduced') document.startViewTransition(swap); else swap();
+  current = key;
+  if (!same) { scrollTo({top: 0, behavior: 'instant'}); v.focus({preventScroll: true}); }
+  document.title = t(NAV.find(n => n[0] === key)?.[2] || 'nav.' + key) + ' · Tradomania';
+}
+export const rerender = () => { current = ''; shell(); route(); };
+
+async function boot() {
+  applySettings();
+  shell();
+  onLang(() => {});
+  on('data', () => { statusPill(); window.dispatchEvent(new CustomEvent('t2:data')); });
+  on('feed', statusPill);
+  addEventListener('hashchange', route);
+  await loadSnapshot();
+  startPolling(); startCrypto(); startDemo();
+  paperBoot();
+  if (!settings().onboarded) { const m = await import('./pages/onboarding.js'); m.start(); }
+  route();
+  if (D.error && !D.engine) toast(esc(t('data.failed', {e: D.error})), 'err', 8000);
+  void engineAgeMs; void ago; void fmtDateIST;
+}
+boot();

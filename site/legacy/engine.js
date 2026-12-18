@@ -22,7 +22,7 @@ let E = null, M = null, pkind = store.get('tm-pkind', 'stock'), bkind = store.ge
 
 async function load() {
   try {
-    const [e, m] = await Promise.all([fetch('data/engine.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()), fetch('data/market.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json())]);
+    const [e, m] = await Promise.all([fetch('../data/engine.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()), fetch('../data/market.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json())]);
     const fresh = !E || e.built_at !== E.built_at;
     E = e; M = m;
     if (fresh) render();

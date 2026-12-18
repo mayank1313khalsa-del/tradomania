@@ -1,0 +1,10 @@
+{
+  "name": "Tradomania",
+  "short_name": "Tradomania",
+  "description": "Learn, research and practise trading with paper money. Educational only.",
+  "start_url": "./#/home",
+  "display": "standalone",
+  "background_color": "#060a14",
+  "theme_color": "#060a14",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}

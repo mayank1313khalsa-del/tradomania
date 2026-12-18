@@ -37,7 +37,7 @@ document.addEventListener('click', e => {
 // ---------- loading ----------
 async function load() {
   try {
-    const r = await fetch('data/market.json?t=' + Date.now(), {cache: 'no-store'});
+    const r = await fetch('../data/market.json?t=' + Date.now(), {cache: 'no-store'});
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
     const fresh = !D || d.built_at !== D.built_at;
@@ -226,7 +226,7 @@ async function planFor(symIn, keep) {
   const key = x.sym + '@' + D.built_at;
   if (!barsCache[key]) {
     $('plan').innerHTML = '<p class="empty">Loading 5-minute bars…</p>';
-    try { const r = await fetch('data/bars/' + encodeURIComponent(x.sym.replace(/&/g, '_')) + '.json?t=' + D.built_at); barsCache[key] = await r.json(); }
+    try { const r = await fetch('../data/bars/' + encodeURIComponent(x.sym.replace(/&/g, '_')) + '.json?t=' + D.built_at); barsCache[key] = await r.json(); }
     catch (e) { $('plan').innerHTML = '<p class="empty">Could not load the bars for this symbol.</p>'; return; }
   }
   if (plan.sym !== x.sym) return;
