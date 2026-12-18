@@ -1,0 +1,5 @@
+site/data/
+__pycache__/
+*.pyc
+trader/
+.DS_Store

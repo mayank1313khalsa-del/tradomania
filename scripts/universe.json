@@ -1,0 +1,470 @@
+{
+ "indices": [
+  {
+   "sym": "^NSEI",
+   "name": "Nifty 50"
+  },
+  {
+   "sym": "^BSESN",
+   "name": "Sensex"
+  },
+  {
+   "sym": "^NSEBANK",
+   "name": "Bank Nifty"
+  },
+  {
+   "sym": "^INDIAVIX",
+   "name": "India VIX"
+  },
+  {
+   "sym": "^CNXIT",
+   "name": "Nifty IT"
+  },
+  {
+   "sym": "^CNXPHARMA",
+   "name": "Nifty Pharma"
+  },
+  {
+   "sym": "^CNXAUTO",
+   "name": "Nifty Auto"
+  },
+  {
+   "sym": "^CNXFMCG",
+   "name": "Nifty FMCG"
+  },
+  {
+   "sym": "^CNXMETAL",
+   "name": "Nifty Metal"
+  },
+  {
+   "sym": "NIFTY_MIDCAP_100.NS",
+   "name": "Nifty Midcap 100"
+  }
+ ],
+ "stocks": [
+  {
+   "sym": "ADANIENT",
+   "name": "Adani Enterprises",
+   "sector": "Metals & Mining"
+  },
+  {
+   "sym": "ADANIPORTS",
+   "name": "Adani Ports",
+   "sector": "Services"
+  },
+  {
+   "sym": "APOLLOHOSP",
+   "name": "Apollo Hospitals",
+   "sector": "Healthcare"
+  },
+  {
+   "sym": "ASIANPAINT",
+   "name": "Asian Paints",
+   "sector": "Consumer"
+  },
+  {
+   "sym": "AXISBANK",
+   "name": "Axis Bank",
+   "sector": "Banks"
+  },
+  {
+   "sym": "BAJAJ-AUTO",
+   "name": "Bajaj Auto",
+   "sector": "Auto"
+  },
+  {
+   "sym": "BAJFINANCE",
+   "name": "Bajaj Finance",
+   "sector": "Financials"
+  },
+  {
+   "sym": "BAJAJFINSV",
+   "name": "Bajaj Finserv",
+   "sector": "Financials"
+  },
+  {
+   "sym": "BEL",
+   "name": "Bharat Electronics",
+   "sector": "Capital Goods"
+  },
+  {
+   "sym": "BHARTIARTL",
+   "name": "Bharti Airtel",
+   "sector": "Telecom"
+  },
+  {
+   "sym": "CIPLA",
+   "name": "Cipla",
+   "sector": "Pharma"
+  },
+  {
+   "sym": "COALINDIA",
+   "name": "Coal India",
+   "sector": "Energy"
+  },
+  {
+   "sym": "DRREDDY",
+   "name": "Dr Reddy's",
+   "sector": "Pharma"
+  },
+  {
+   "sym": "EICHERMOT",
+   "name": "Eicher Motors",
+   "sector": "Auto"
+  },
+  {
+   "sym": "ETERNAL",
+   "name": "Eternal (Zomato)",
+   "sector": "Consumer Services"
+  },
+  {
+   "sym": "GRASIM",
+   "name": "Grasim",
+   "sector": "Materials"
+  },
+  {
+   "sym": "HCLTECH",
+   "name": "HCL Tech",
+   "sector": "IT"
+  },
+  {
+   "sym": "HDFCBANK",
+   "name": "HDFC Bank",
+   "sector": "Banks"
+  },
+  {
+   "sym": "HDFCLIFE",
+   "name": "HDFC Life",
+   "sector": "Insurance"
+  },
+  {
+   "sym": "HINDALCO",
+   "name": "Hindalco",
+   "sector": "Metals & Mining"
+  },
+  {
+   "sym": "HINDUNILVR",
+   "name": "Hindustan Unilever",
+   "sector": "FMCG"
+  },
+  {
+   "sym": "ICICIBANK",
+   "name": "ICICI Bank",
+   "sector": "Banks"
+  },
+  {
+   "sym": "INDIGO",
+   "name": "InterGlobe Aviation",
+   "sector": "Services"
+  },
+  {
+   "sym": "INFY",
+   "name": "Infosys",
+   "sector": "IT"
+  },
+  {
+   "sym": "ITC",
+   "name": "ITC",
+   "sector": "FMCG"
+  },
+  {
+   "sym": "JIOFIN",
+   "name": "Jio Financial",
+   "sector": "Financials"
+  },
+  {
+   "sym": "JSWSTEEL",
+   "name": "JSW Steel",
+   "sector": "Metals & Mining"
+  },
+  {
+   "sym": "KOTAKBANK",
+   "name": "Kotak Mahindra Bank",
+   "sector": "Banks"
+  },
+  {
+   "sym": "LT",
+   "name": "Larsen & Toubro",
+   "sector": "Construction"
+  },
+  {
+   "sym": "M&M",
+   "name": "Mahindra & Mahindra",
+   "sector": "Auto"
+  },
+  {
+   "sym": "MARUTI",
+   "name": "Maruti Suzuki",
+   "sector": "Auto"
+  },
+  {
+   "sym": "MAXHEALTH",
+   "name": "Max Healthcare",
+   "sector": "Healthcare"
+  },
+  {
+   "sym": "NESTLEIND",
+   "name": "Nestle India",
+   "sector": "FMCG"
+  },
+  {
+   "sym": "NTPC",
+   "name": "NTPC",
+   "sector": "Power"
+  },
+  {
+   "sym": "ONGC",
+   "name": "ONGC",
+   "sector": "Energy"
+  },
+  {
+   "sym": "POWERGRID",
+   "name": "Power Grid",
+   "sector": "Power"
+  },
+  {
+   "sym": "RELIANCE",
+   "name": "Reliance Industries",
+   "sector": "Energy"
+  },
+  {
+   "sym": "SBILIFE",
+   "name": "SBI Life",
+   "sector": "Insurance"
+  },
+  {
+   "sym": "SBIN",
+   "name": "State Bank of India",
+   "sector": "Banks"
+  },
+  {
+   "sym": "SHRIRAMFIN",
+   "name": "Shriram Finance",
+   "sector": "Financials"
+  },
+  {
+   "sym": "SUNPHARMA",
+   "name": "Sun Pharma",
+   "sector": "Pharma"
+  },
+  {
+   "sym": "TATACONSUM",
+   "name": "Tata Consumer",
+   "sector": "FMCG"
+  },
+  {
+   "sym": "TMPV",
+   "name": "Tata Motors PV",
+   "sector": "Auto"
+  },
+  {
+   "sym": "TATASTEEL",
+   "name": "Tata Steel",
+   "sector": "Metals & Mining"
+  },
+  {
+   "sym": "TCS",
+   "name": "TCS",
+   "sector": "IT"
+  },
+  {
+   "sym": "TECHM",
+   "name": "Tech Mahindra",
+   "sector": "IT"
+  },
+  {
+   "sym": "TITAN",
+   "name": "Titan",
+   "sector": "Consumer"
+  },
+  {
+   "sym": "TRENT",
+   "name": "Trent",
+   "sector": "Consumer"
+  },
+  {
+   "sym": "ULTRACEMCO",
+   "name": "UltraTech Cement",
+   "sector": "Materials"
+  },
+  {
+   "sym": "WIPRO",
+   "name": "Wipro",
+   "sector": "IT"
+  },
+  {
+   "sym": "INDUSINDBK",
+   "name": "IndusInd Bank",
+   "sector": "Banks"
+  },
+  {
+   "sym": "HAL",
+   "name": "Hindustan Aeronautics",
+   "sector": "Capital Goods"
+  },
+  {
+   "sym": "DMART",
+   "name": "Avenue Supermarts",
+   "sector": "Consumer"
+  },
+  {
+   "sym": "VEDL",
+   "name": "Vedanta",
+   "sector": "Metals & Mining"
+  },
+  {
+   "sym": "ZYDUSLIFE",
+   "name": "Zydus Lifesciences",
+   "sector": "Pharma"
+  },
+  {
+   "sym": "DLF",
+   "name": "DLF",
+   "sector": "Realty"
+  },
+  {
+   "sym": "IRFC",
+   "name": "IRFC",
+   "sector": "Financials"
+  },
+  {
+   "sym": "PIDILITIND",
+   "name": "Pidilite",
+   "sector": "Materials"
+  },
+  {
+   "sym": "LICI",
+   "name": "LIC",
+   "sector": "Insurance"
+  },
+  {
+   "sym": "BANKBARODA",
+   "name": "Bank of Baroda",
+   "sector": "Banks"
+  },
+  {
+   "sym": "PNB",
+   "name": "Punjab National Bank",
+   "sector": "Banks"
+  },
+  {
+   "sym": "TATAPOWER",
+   "name": "Tata Power",
+   "sector": "Power"
+  },
+  {
+   "sym": "ADANIGREEN",
+   "name": "Adani Green",
+   "sector": "Power"
+  },
+  {
+   "sym": "SIEMENS",
+   "name": "Siemens",
+   "sector": "Capital Goods"
+  },
+  {
+   "sym": "DIVISLAB",
+   "name": "Divi's Labs",
+   "sector": "Pharma"
+  },
+  {
+   "sym": "BRITANNIA",
+   "name": "Britannia",
+   "sector": "FMCG"
+  },
+  {
+   "sym": "HEROMOTOCO",
+   "name": "Hero MotoCorp",
+   "sector": "Auto"
+  },
+  {
+   "sym": "TVSMOTOR",
+   "name": "TVS Motor",
+   "sector": "Auto"
+  },
+  {
+   "sym": "GODREJCP",
+   "name": "Godrej Consumer",
+   "sector": "FMCG"
+  },
+  {
+   "sym": "PAYTM",
+   "name": "Paytm",
+   "sector": "Financials"
+  },
+  {
+   "sym": "NYKAA",
+   "name": "Nykaa",
+   "sector": "Consumer"
+  },
+  {
+   "sym": "SUZLON",
+   "name": "Suzlon",
+   "sector": "Capital Goods"
+  },
+  {
+   "sym": "YESBANK",
+   "name": "Yes Bank",
+   "sector": "Banks"
+  },
+  {
+   "sym": "IRCTC",
+   "name": "IRCTC",
+   "sector": "Services"
+  }
+ ],
+ "crypto": [
+  {
+   "sym": "BTC",
+   "name": "Bitcoin"
+  },
+  {
+   "sym": "ETH",
+   "name": "Ethereum"
+  },
+  {
+   "sym": "SOL",
+   "name": "Solana"
+  },
+  {
+   "sym": "BNB",
+   "name": "BNB"
+  },
+  {
+   "sym": "XRP",
+   "name": "XRP"
+  },
+  {
+   "sym": "DOGE",
+   "name": "Dogecoin"
+  },
+  {
+   "sym": "ADA",
+   "name": "Cardano"
+  },
+  {
+   "sym": "AVAX",
+   "name": "Avalanche"
+  },
+  {
+   "sym": "LINK",
+   "name": "Chainlink"
+  },
+  {
+   "sym": "DOT",
+   "name": "Polkadot"
+  },
+  {
+   "sym": "LTC",
+   "name": "Litecoin"
+  },
+  {
+   "sym": "TRX",
+   "name": "TRON"
+  },
+  {
+   "sym": "SHIB",
+   "name": "Shiba Inu"
+  }
+ ]
+}
