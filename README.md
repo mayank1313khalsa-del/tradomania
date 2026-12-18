@@ -1,30 +1,36 @@
 # Tradomania
 
-The Day Trader skill pack, set up for the Indian share market (NSE) and crypto,
-plus a live market page.
+An open trading desk for the Indian share market (NSE) and crypto, built on the
+Day Trader skill pack. Eleven desks run on every update and the page shows their
+work: what was scanned, what the news said, every pattern the Time Machine
+replayed, how each pick was sized and risk-checked, and how the paper trades
+turned out.
 
 **Live page:** https://mayank1313khalsa-del.github.io/tradomania/
 
-- Search 74 NSE stocks, 10 indices and 13 coins. Crypto ticks live in your
-  browser from Binance's public feed. NSE prices refresh about every 5 minutes
-  during market hours (GitHub's scheduler can start a few minutes late), from
-  free, delayed Yahoo Finance data.
-- The scanner panel is this repo's own `trader-scanner` (orb and daily), run on
-  every update.
-- **Plan a trade** walks the setup guide's steps for any symbol: opening-range
-  entry, stop and target, a 10,000-replay Time Machine from the last 60 days of
-  5-minute bars, position size and a PASS/BLOCK risk check against your rules,
-  then the Claude commands to do it for real (paper by default).
-- Your rules are the keys of `trader/config.json`, editable on the page and
-  saved in your browser.
+What runs (`scripts/engine.py`, every 5 minutes in NSE hours, hourly otherwise):
 
-How it updates: `.github/workflows/live.yml` runs `scripts/build_data.py`
-every 5 minutes in NSE hours (and hourly otherwise), then deploys `site/` to
-GitHub Pages. Edit `scripts/universe.json` to change the list of symbols.
-Run it by hand from the Actions tab (Live market page, Run workflow).
+| # | Desk | What it does here |
+|---|------|-------------------|
+| 1 | Scanner | this repo's `trader-scanner` (orb + daily) on 74 NSE stocks and 13 coins |
+| 2 | News | this repo's `trader-news` (Google News, Yahoo) for the 20 strongest candidates, keyword tone |
+| 3 | Entry | opening range and the first 5-minute close above it, or the next session's first window |
+| 4 | Exit | up to 15 stop/target plans per symbol (range midpoint, range low, 0.5/1/1.5% × 1R/1.5R/2R) |
+| 5 | Time Machine | 20,000 bootstrap replays per symbol, 100,000 for each finalist, plus the same rule on ~60 past sessions |
+| 6 | Budget | size from max loss, budget, position and order caps |
+| 7 | Risk | PASS/BLOCK against `trader-budget/config.india.example.json` and `config.crypto.example.json` |
+| 8 | Broker | paper only: opens the top picks that PASS, closes at stop, target or flat-by; journal kept on the `state` branch |
+| 9 | Alerts | entries, exits, scanner hits, volume spikes |
+| 10 | Analyst | trend, RSI, returns, 52-week range, daily range from a year of daily bars |
+| 11 | Big money | volume versus the same time of day on past sessions (stands in for the US-only Pelosi desk) |
 
-Educational only. Not investment advice. Not a SEBI-registered adviser.
-Adapted from [Jakeschincariol/day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) (MIT).
+The browser adds live crypto prices (Binance) and a planner that runs the Time
+Machine for any symbol you pick. Edit `scripts/universe.json` to change the list.
+
+A simulation is not a prediction, and the paper portfolio is simulated. Free,
+delayed Yahoo data. Educational only. Not investment advice. Not a
+SEBI-registered adviser. Adapted from
+[Jakeschincariol/day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) (MIT).
 
 ---
 

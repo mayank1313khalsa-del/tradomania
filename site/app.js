@@ -361,7 +361,7 @@ function candles(svg, d, OR, entry, stop, target, ei) {
   const line = (v, c, l) => `<line x1="0" x2="${w - padR}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="5 4"/><text x="${w - padR + 4}" y="${y(v) + 4}" font-size="13" fill="${c}">${l} ${fmt(v)}</text>`;
   const nOR = b.filter((_, i) => d.t[i] < d.t[0] + 15).length;
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  svg.innerHTML = `<rect x="0" width="${w - padR}" y="${y(OR.hi)}" height="${Math.max(1, y(OR.lo) - y(OR.hi))}" fill="var(--pk)" opacity=".7"/>
+  svg.innerHTML = `<rect x="0" width="${w - padR}" y="${y(OR.hi)}" height="${Math.max(1, y(OR.lo) - y(OR.hi))}" fill="var(--pkd)" opacity=".9"/>
   <text x="4" y="${y(OR.hi) - 4}" font-size="13" fill="${ink}">Opening range</text>
   ${b.map((c, i) => { const up = c[3] >= c[0]; const col = up ? 'var(--up)' : 'var(--dn)'; return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(c[1])}" y2="${y(c[2])}" stroke="${col}"/><rect x="${x(i) - cw * 0.35}" width="${Math.max(1, cw * 0.7)}" y="${y(Math.max(c[0], c[3]))}" height="${Math.max(1, Math.abs(y(c[0]) - y(c[3])))}" fill="${col}"/>`; }).join('')}
   ${line(target, 'var(--up)', 'Target')}${line(entry, ink, 'Entry')}${line(stop, 'var(--dn)', 'Stop')}

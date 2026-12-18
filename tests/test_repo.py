@@ -41,7 +41,7 @@ class Repo(unittest.TestCase):
     def test_root_matches_the_reel(self):
         skip = (".git", ".pytest_cache", "__pycache__")
         root = sorted(d for d in os.listdir(ROOT)
-                      if not d.startswith(skip) and d != "trader")  # trader/ is your own config and logs
+                      if not d.startswith(skip) and d not in ("trader", "state"))  # trader/ is your own config and logs
         self.assertEqual(root, sorted([".claude-plugin", "LICENSE", "README.md", "tests",
                                        "site", "scripts"] + SKILLS))
 

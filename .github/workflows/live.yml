@@ -1,6 +1,7 @@
 name: Live market page
 
-# Rebuilds the data with the repo's own trader-scanner and deploys the page to GitHub Pages.
+# Runs the 11-desk engine (scripts/engine.py) and publishes the page to GitHub Pages.
+# The paper portfolio and alerts are kept between runs on the "state" branch.
 # GitHub runs scheduled jobs at most every 5 minutes, and can start them a few minutes late.
 on:
   schedule:
@@ -11,25 +12,43 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: engine
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Fetch prices and run the scanner
-        run: python3 scripts/build_data.py
+      - run: pip install numpy
+      - name: Restore the paper portfolio and alerts
+        run: |
+          mkdir -p state
+          if git ls-remote --exit-code --heads origin state >/dev/null; then
+            git fetch --depth 1 origin state
+            git archive FETCH_HEAD | tar -x -C state
+          fi
+      - name: Run the 11 desks
+        run: python3 scripts/engine.py
+      - name: Save the paper portfolio and alerts
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd state
+          git init -q
+          git checkout -q -b state
+          git add -A
+          git -c user.name="tradomania-engine" -c user.email="actions@users.noreply.github.com" commit -qm "Engine state $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" state
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

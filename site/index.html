@@ -3,27 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tradomania market preview</title>
-<meta name="description" content="Live Indian stock market (NSE) and crypto preview with the Day Trader skill's scanner, trade planner and Time Machine.">
+<title>Tradomania trading desk</title>
+<meta name="description" content="An open trading desk for the Indian share market (NSE) and crypto: 11 desks scan, read the news, replay every setup up to 100,000 times, size, risk-check and paper-trade the top picks, in the open.">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="band hero"><div class="in">
-<p class="status" id="status">Loading market data…</p>
-<h1 id="head">Market preview</h1>
+<header class="band engine"><div class="in">
+<p class="status" id="status">Loading the desk…</p>
+<h1 id="ehead">The desk is warming up</h1>
+<p class="lede" id="esub">Eleven desks read the market, replay every setup, size it, check it against your rules and paper-trade the best. Every number below comes from the last run.</p>
+<div class="counters" id="counters"></div>
+<div class="pipe-wrap"><svg id="pipe" role="img" aria-label="The 11 desks of the engine, in the order they run"></svg></div>
+<div class="term" id="term" aria-label="Engine log"></div>
+</div></header>
+
+<nav class="navb"><div class="in scroll">
+<a href="#picks">Top picks</a><a href="#book">Paper portfolio</a><a href="#desks">The 11 desks</a><a href="#market">Market</a><a href="#search">Search</a><a href="#planner">Plan a trade</a><a href="#rules">Your rules</a><a href="#claude">Use with Claude</a>
+</div></nav>
+
+<section class="band" id="picks"><div class="in">
+<div class="sechead"><h2>Top picks right now</h2><div class="chips" id="pkind"></div></div>
+<p class="meta" id="pmeta"></p>
+<div id="pcards" class="pcards"></div>
+</div></section>
+
+<section class="band alt" id="book"><div class="in">
+<div class="sechead"><h2>Paper portfolio: the picks have to prove themselves</h2><div class="chips" id="bkind"></div></div>
+<p class="meta">The broker desk opens the top picks that PASS risk, in paper money only, and closes them at the stop, the target or your flat-by time. Nothing here is a real order.</p>
+<div id="bookv"></div>
+</div></section>
+
+<section class="band" id="desks"><div class="in">
+<h2>The 11 desks, and what each found</h2>
+<p class="meta">The same chain as the setup guide, set up for NSE and crypto. Open any desk to see its work.</p>
+<div class="desks" id="deskgrid"></div>
+</div></section>
+
+<section class="band alt" id="market"><div class="in">
+<h2 id="head">Market</h2>
 <p class="meta" id="sub"></p>
 <div class="hero-grid">
 <div><div id="nifty"></div><svg id="chart" role="img" aria-label="Nifty 50 intraday chart"></svg></div>
 <div class="idx" id="idx"></div>
 </div>
-</div></header>
-
-<nav class="band navb"><div class="in scroll" id="nav">
-<a href="#search">Search</a><a href="#scanner">Scanner</a><a href="#planner">Plan a trade</a><a href="#sectors">Sectors</a><a href="#rules">Your rules</a><a href="#claude">Use with Claude</a>
-</div></nav>
+<div class="split2">
+<div><h3>Sectors today</h3><div id="sec"></div></div>
+<div><h3>Biggest moves</h3><div class="mv"><div><ol id="gain"></ol></div><div><ol id="lose"></ol></div></div></div>
+</div>
+</div></section>
 
 <section class="band" id="search"><div class="in">
 <h2>Search the market</h2>
@@ -39,17 +69,12 @@
 <div class="ctl"><div class="chips" id="chips"></div><span id="count" class="meta"></span></div>
 <div class="scroll"><table class="stack" id="list"><thead><tr><th>Name</th><th>Group</th><th class="r">Price</th><th class="r">Change</th><th>Today</th><th class="r">Day range</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="empty" id="empty" hidden>Nothing matches that search. Try a symbol like INFY or a sector like Banks.</p>
+<div id="scan" hidden></div>
 </div></section>
 
-<section class="band pinkb" id="scanner"><div class="in">
-<h2>Scanner: what /trader-scanner sees right now</h2>
-<p class="meta">Run by the repo's own trader-scanner on every update. A scan is a list of charts that match a rule, not a list of stocks to buy.</p>
-<div class="scan" id="scan"></div>
-</div></section>
-
-<section class="band" id="planner"><div class="in">
-<h2>Plan a trade, step by step</h2>
-<p class="meta">The same order as the setup guide: entry, exit plan, Time Machine, size, risk check. Pick a stock or coin, or press Plan next to any row above.</p>
+<section class="band alt" id="planner"><div class="in">
+<h2>Plan any trade yourself</h2>
+<p class="meta">Pick any stock or coin. Your browser runs the entry, exit plan, a 10,000-replay Time Machine, sizing and the risk check, live.</p>
 <div class="ctl">
 <input id="psym" list="syms" placeholder="Symbol, e.g. SUNPHARMA or BTC" aria-label="Symbol to plan" autocomplete="off">
 <datalist id="syms"></datalist>
@@ -58,39 +83,28 @@
 <select id="pr" aria-label="Target"><option value="1">Target 1R</option><option value="1.5">Target 1.5R</option><option value="2">Target 2R</option><option value="3">Target 3R</option></select>
 <input id="pentry" type="number" step="any" placeholder="Entry (auto)" aria-label="Entry price, leave blank for auto" class="mid">
 </div>
-<div id="plan"><p class="empty">Pick a symbol to see its plan.</p></div>
+<div id="plan"><p class="empty">Pick a symbol, or press Plan next to any row in the search.</p></div>
 </div></section>
-
-<section class="split" id="sectors">
-<div class="band"><div class="in">
-<h2>Sectors today</h2>
-<p class="meta" style="margin-bottom:12px">Average change of the stocks on this page in each sector</p>
-<div id="sec"></div>
-</div></div>
-<div class="band pinkb"><div class="in">
-<h2>Biggest moves</h2>
-<div class="mv"><div><h3>Gainers</h3><ol id="gain"></ol></div><div><h3>Losers</h3><ol id="lose"></ol></div></div>
-</div></div>
-</section>
 
 <section class="band" id="rules"><div class="in">
 <h2>Your rules</h2>
-<p class="meta">The same keys as trader/config.json. Saved in this browser only. Amounts are rupees for India and dollars for crypto.</p>
+<p class="meta">The same keys as trader/config.json, used by your browser's planner. Saved in this browser only. Amounts are rupees for India and dollars for crypto. The engine uses the repo's config files.</p>
 <div class="ctl"><div class="chips" id="rmkt"></div></div>
 <form id="rform" class="rgrid"></form>
 <p><button type="button" id="rreset" class="ghost">Reset to the defaults</button> <span id="rsaved" class="meta"></span></p>
 </div></section>
 
-<section class="band pinkb" id="claude"><div class="in">
+<section class="band alt" id="claude"><div class="in">
 <h2>Use it with Claude</h2>
-<p>This repo is also the Day Trader skill pack, set up for India and crypto. Paste the repo link into Claude Code and say <b>install skill</b>, then run the commands the planner gives you. Orders only ever go through /trader-broker, after a risk PASS and your typed yes, on paper by default.</p>
+<p>This repo is also the Day Trader skill pack, set up for India and crypto. Paste the repo link into Claude Code and say <b>install skill</b>, then run the same desks yourself. Orders only ever go through /trader-broker, after a risk PASS and your typed yes, on paper by default.</p>
 <pre id="install"></pre>
 <button type="button" class="ghost" data-copy="install">Copy</button>
 </div></section>
 
 <footer class="band"><div class="in">
-<p>Prices are free, delayed Yahoo Finance data (NSE refreshed about every 5 minutes in market hours) and live Binance prices for crypto when your browser can reach Binance. Educational only. Not investment advice. Not a SEBI-registered adviser. Most people who day trade lose money.</p>
+<p>How it works: a GitHub Action runs the engine every 5 minutes in NSE hours and hourly otherwise, then publishes this page. Prices are free, delayed Yahoo Finance data; crypto ticks live from Binance in your browser when it can reach it. The Time Machine draws past 5-minute bars from the same time of day to replay the rest of the session; it is a simulation, not a prediction. The paper portfolio is simulated. Educational only. Not investment advice. Not a SEBI-registered adviser. Most people who day trade lose money.</p>
 </div></footer>
 <script src="app.js"></script>
+<script src="engine.js"></script>
 </body>
 </html>
