@@ -1,7 +1,9 @@
 // The paper-trading controller: keeps the three practice accounts (India ₹, crypto USDT, demo),
 // feeds them prices, runs the clock (expiry, the 3:20 PM square-off), settles what happened
 // while the page was closed from recorded 5-minute bars, and saves every change atomically.
-// Guest mode stores accounts in this browser. Cloud mode (backend.js) moves all of this to the server.
+// Guest mode stores accounts in this browser. Cloud mode (backend.js, when the site has a Supabase
+// project and the visitor signs in) hands the India and crypto accounts to the server: every action
+// goes to it, and its copy replaces the local one. The demo market always stays in the browser.
 import * as P from './paper.js';
 import {store, withLock, on, emit, settings} from './store.js';
 import {D, quote, onQuote, getBars, binanceDays, newestStockDay, findSym} from './data.js';
@@ -18,7 +20,18 @@ function load() {
   const cap = settings();
   return {india: P.createAccount('india', store.get('capital', {}).india || P.START.india), crypto: P.createAccount('crypto', store.get('capital', {}).crypto || P.START.crypto), demo: P.createAccount('demo', P.START.demo), v: 1, _c: cap.onboarded};
 }
-export function accounts() { if (!A) A = load(); return A; }
+let remote = null, C = null;   // cloud mode: the server connection, and its copies of {india, crypto}
+export function accounts() { if (!A) A = load(); return C ? {...A, ...C} : A; }
+export const isCloud = m => !!(remote && C && m in C);
+export function useCloud(r, docs) { remote = r; C = {...docs}; emit('paper:changed', null); }
+export function leaveCloud() { remote = null; C = null; emit('paper:changed', null); }
+export function setCloudDoc(market, doc) { if (!C || !doc || !(market in C)) return; C = {...C, [market]: doc}; emit('paper:changed', market); }
+async function cloudCall(market, op, args) {
+  let r;
+  try { r = await remote.call(market, op, args); } catch (e) { return {acc: account(market), error: 'network', events: []}; }
+  if (r.acc) setCloudDoc(market, r.acc);
+  return {...r, acc: r.acc || account(market), events: r.events || []};
+}
 export const account = m => accounts()[m];
 on(KEY, v => { if (v && v.india) { A = v; emit('paper:changed', null); } });   // another tab changed it
 
@@ -41,6 +54,7 @@ export function ctxFor(market, sym, extra = {}) {
 }
 /** Run fn(acc) -> {acc, ...} under the cross-tab lock, against the newest saved copy. */
 export async function act(market, fn) {
+  if (isCloud(market)) return {acc: account(market), error: 'cloud', events: []};   // the server's account: use cloudCall
   return withLock('paper', async () => {
     const fresh = store.get(KEY, null); if (fresh && fresh.india) A = fresh; else accounts();
     const before = A[market];
@@ -66,18 +80,29 @@ export function todayFor(acc) {   // trades opened today and today's realised lo
 export const newKey = () => uid('k_');
 export function previewOrder(market, req) { const acc = account(market); return P.preview(acc, req, quote(req.sym), ctxFor(market, req.sym, {confirmDup: req.confirmDup})); }
 export async function placeOrder(market, req) {
+  if (isCloud(market)) return cloudCall(market, 'place', {req});
   return act(market, acc => {
     const r = P.place(acc, req, quote(req.sym), ctxFor(market, req.sym, {confirmDup: req.confirmDup}));
     if (r.acc !== acc) (r.acc.checked = r.acc.checked || {})[req.sym] = r.acc.checked?.[req.sym] || Date.now();
     return r;
   });
 }
-export const cancelOrder = (market, id) => act(market, acc => P.cancel(acc, id, ctxFor(market)));
-export const modifyOrder = (market, id, patch) => act(market, acc => P.modify(acc, id, patch, ctxFor(market)));
-export const closePosition = (market, sym, qty, key) => act(market, acc => P.closePosition(acc, sym, qty, quote(sym), ctxFor(market, sym), key));
-export const protect = (market, sym, sl, tp) => act(market, acc => { const q = quote(sym); return P.protect(acc, sym, {sl, tp}, q ? q.price : acc.positions[sym]?.avg, ctxFor(market, sym)); });
-export const resetAccount = (market, start) => act(market, acc => ({acc: P.reset(acc, start)}));
-export const setNote = (market, id, notes, tags) => act(market, acc => P.setNote(acc, id, notes, tags));
+export const cancelOrder = (market, id) => isCloud(market) ? cloudCall(market, 'cancel', {id}) : act(market, acc => P.cancel(acc, id, ctxFor(market)));
+export const modifyOrder = (market, id, patch) => isCloud(market) ? cloudCall(market, 'modify', {id, patch}) : act(market, acc => P.modify(acc, id, patch, ctxFor(market)));
+export const closePosition = (market, sym, qty, key) => isCloud(market) ? cloudCall(market, 'close', {sym, qty, key}) : act(market, acc => P.closePosition(acc, sym, qty, quote(sym), ctxFor(market, sym), key));
+export const protect = (market, sym, sl, tp) => isCloud(market) ? cloudCall(market, 'protect', {sym, sl, tp}) : act(market, acc => { const q = quote(sym); return P.protect(acc, sym, {sl, tp}, q ? q.price : acc.positions[sym]?.avg, ctxFor(market, sym)); });
+export const resetAccount = (market, start) => isCloud(market) ? cloudCall(market, 'reset', {start}) : act(market, acc => ({acc: P.reset(acc, start)}));
+export const setNote = (market, id, notes, tags) => isCloud(market) ? cloudCall(market, 'note', {id, notes, tags}) : act(market, acc => P.setNote(acc, id, notes, tags));
+/** Cloud mode: ask the server to check this account against its own prices now (a live tick here
+    suggested an order may fill). At most once every 10 seconds per market. */
+const lastSync = {};
+export async function cloudSync(market) {
+  if (!isCloud(market) || Date.now() - (lastSync[market] || 0) < 10000) return null;
+  lastSync[market] = Date.now();
+  const r = await cloudCall(market, 'sync', {});
+  if (r?.events?.length) emit('paper:events', {market, events: r.events});
+  return r;
+}
 
 // ---------------------------------------------------------------- the engine loop
 let busy = false;
@@ -87,6 +112,7 @@ async function tickQuote(sym) {
     if (!acc.positions[sym] && !acc.orders.some(o => o.sym === sym && (o.status === 'open' || o.status === 'partial'))) continue;
     if (m === 'india') continue;          // NSE is settled from 5-minute bars when each snapshot lands (see settleIndia)
     const q = quote(sym); if (!q) continue;
+    if (isCloud(m)) { if (P.onQuote(acc, sym, q, ctxFor(m, sym)).changed) cloudSync(m); continue; }   // the server fills, at its price
     const r = await act(m, a => { const x = P.onQuote(a, sym, q, ctxFor(m, sym)); if (x.changed) (x.acc.checked = x.acc.checked || {})[sym] = Date.now(); return x; });
     if (r?.events?.length) emit('paper:events', {market: m, events: r.events});
   }
@@ -95,6 +121,7 @@ async function clock() {
   if (busy) return; busy = true;
   try {
     for (const m of MARKETS) {
+      if (isCloud(m)) continue;   // the server expires and snapshots its own accounts
       const r = await act(m, a => P.expire(a, ctxFor(m)));
       if (r?.events?.length) emit('paper:events', {market: m, events: r.events});
       await act(m, a => {   // equity snapshot for the curve and today's starting value
@@ -109,6 +136,7 @@ async function clock() {
 /** NSE: replay the 5-minute bars each new snapshot brings, so a stop or target touched between
     two snapshots is not missed. Only complete bars (ending before the snapshot was built) count. */
 async function settleIndia() {
+  if (isCloud('india')) return;   // the server's price worker replays the bars
   const acc = account('india');
   const syms = [...new Set([...Object.keys(acc.positions), ...acc.orders.filter(o => o.status === 'open' || o.status === 'partial').map(o => o.sym)])];
   if (!syms.length || !D.engine) return;
@@ -132,6 +160,7 @@ async function settleIndia() {
 const istMs = (key, min) => { const [y, mo, d] = key.split('-').map(Number); return Date.UTC(y, mo - 1, d) + min * 60000 - 330 * 60000; };
 /** Crypto: when the page opens after a gap, settle open orders from Binance's recorded candles. */
 async function settleCryptoGap() {
+  if (isCloud('crypto')) return;
   const acc = account('crypto');
   const syms = [...new Set(acc.orders.filter(o => o.status === 'open' || o.status === 'partial').map(o => o.sym))];
   for (const sym of syms) {

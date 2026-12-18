@@ -1,0 +1,8 @@
+# Supabase CLI settings for Tradomania's optional cloud accounts (see docs/BACKEND.md).
+project_id = "tradomania"
+
+[functions.paper]
+verify_jwt = true      # only signed-in visitors; the function checks the user again itself
+
+[functions.prices]
+verify_jwt = false     # called by pg_cron with the x-worker-secret header instead

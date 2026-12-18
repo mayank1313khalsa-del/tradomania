@@ -1,7 +1,7 @@
 // Settings: how Tradomania looks and talks, your practice rules, your data, and the honest
 // small print (where the data comes from, what the tools cannot do).
 import {t, add, LANGS} from '../core/i18n.js';
-import {settings, setSettings, store} from '../core/store.js';
+import {settings, setSettings, store, on} from '../core/store.js';
 import {D} from '../core/data.js';
 import {esc, download, clamp} from '../core/util.js';
 import {icon} from '../ui/icons.js';
@@ -21,6 +21,7 @@ add({
   'st.analysis': ['Analysis defaults', 'विश्लेषण डिफ़ॉल्ट', 'Analysis defaults'], 'st.rules': ['Practice rules', 'अभ्यास नियम', 'Practice rules'],
   'st.rulesNote': ['Your rules are checked in step 10 of every analysis and when sizing an order by risk. They never block closing a position.', 'आपके नियम हर विश्लेषण के कदम 10 में और जोखिम से साइज़ करते समय जाँचे जाते हैं। ये पोज़िशन बंद करने से कभी नहीं रोकते।', 'Aapke rules har analysis ke step 10 mein aur risk se size karte waqt check hote hain. Ye position band karne se kabhi nahi rokte.'],
   'st.defaults': ['Back to defaults', 'डिफ़ॉल्ट पर वापस', 'Defaults pe wapas'], 'st.saved': ['Saved', 'सुरक्षित', 'Saved'],
+  'st.dataNoteCloud': ['Signed in: your India and crypto practice accounts are kept on the server. Demo practice, lessons and settings live in this browser ({kb} KB), so export a backup now and then.', 'साइन-इन: आपके भारत और क्रिप्टो अभ्यास खाते सर्वर पर रखे हैं। डेमो अभ्यास, पाठ और सेटिंग्स इसी ब्राउज़र में हैं ({kb} KB), इसलिए कभी-कभी बैकअप निर्यात करें।', 'Signed in: aapke India aur crypto practice accounts server pe rakhe hain. Demo practice, lessons aur settings isi browser mein hain ({kb} KB), isliye kabhi-kabhi backup export karo.'],
   'st.data': ['Your data', 'आपका डेटा', 'Aapka data'], 'st.dataNote': ['Guest mode: your accounts, lessons and settings live only in this browser ({kb} KB). Clearing site data or switching browsers starts fresh, so export a backup now and then.', 'गेस्ट मोड: आपके खाते, पाठ और सेटिंग्स सिर्फ़ इसी ब्राउज़र में हैं ({kb} KB)। साइट डेटा साफ़ करने या ब्राउज़र बदलने पर सब नए सिरे से शुरू होगा, इसलिए कभी-कभी बैकअप निर्यात करें।', 'Guest mode: aapke accounts, lessons aur settings sirf isi browser mein hain ({kb} KB). Site data clear karne ya browser badalne pe sab naya shuru hoga, isliye kabhi-kabhi backup export karo.'],
   'st.export': ['Export a backup', 'बैकअप निर्यात करें', 'Backup export karo'], 'st.import': ['Import a backup', 'बैकअप आयात करें', 'Backup import karo'], 'st.wipe': ['Delete everything', 'सब कुछ हटाएँ', 'Sab kuch hatao'],
   'st.wipeQ': ['Delete all Tradomania data in this browser?', 'इस ब्राउज़र का सारा Tradomania डेटा हटाएँ?', 'Is browser ka saara Tradomania data hatayein?'], 'st.wipeBody': ['Paper accounts, trade history, journal notes, lesson progress, saved analyses and settings are removed. This cannot be undone.', 'पेपर खाते, ट्रेड इतिहास, जर्नल नोट्स, पाठ प्रगति, सहेजे विश्लेषण और सेटिंग्स हट जाएँगे। इसे वापस नहीं किया जा सकता।', 'Paper accounts, trade history, journal notes, lesson progress, saved analyses aur settings hat jayenge. Ye wapas nahi ho sakta.'],
@@ -81,7 +82,7 @@ export function render(v) {
     <div class="stack">
       <div class="card"><div class="cardhead"><h3>${icon('shield')} ${esc(t('st.rules'))}</h3><button class="btn sm ghost" id="rdef">${esc(t('st.defaults'))}</button></div><p class="small muted" style="margin-top:-6px">${esc(t('st.rulesNote'))}</p>
         ${seg('rm', PC.MARKETS.map(m => [m, esc(t('market.' + m))]), rm, 'full')}<form id="rform" class="grid g2" style="margin-top:12px" autocomplete="off"></form><p class="small faint" id="rsaved" aria-live="polite"></p></div>
-      <div class="card"><h3>${icon('data')} ${esc(t('st.data'))}</h3><p class="small muted">${esc(t('st.dataNote', {kb}))}</p>
+      <div class="card"><h3>${icon('data')} ${esc(t('st.data'))}</h3><p class="small muted" id="datanote">${esc(t(PC.isCloud('india') ? 'st.dataNoteCloud' : 'st.dataNote', {kb}))}</p>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" id="exp">${icon('dl')}${esc(t('st.export'))}</button><label class="btn sm ghost" style="cursor:pointer">${icon('refresh')}${esc(t('st.import'))}<input type="file" id="imp" accept="application/json" hidden></label><button class="btn sm danger" id="wipe">${icon('trash')}${esc(t('st.wipe'))}</button></div>
         <div class="divider"></div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" id="onb">${esc(t('st.onb'))}</button><button class="btn sm ghost" id="tour">${esc(t('st.tour'))}</button></div></div>
       <div class="card"><h3>${icon('book')} ${esc(t('st.sources'))}</h3><dl class="kv text">${SOURCES.map(([k, x]) => `<dt>${esc(k)}</dt><dd class="small">${esc(x)}</dd>`).join('')}</dl></div>
@@ -155,5 +156,7 @@ export function render(v) {
   $('#onb').addEventListener('click', async () => { const m = await import('./onboarding.js'); m.start(); });
   $('#tour').addEventListener('click', async () => { location.hash = '#/home'; const m = await import('./onboarding.js'); setTimeout(() => m.runTour(), 400); });
 
+  const offData = on('paper:changed', () => { const n = $('#datanote'); if (n) n.textContent = t(PC.isCloud('india') ? 'st.dataNoteCloud' : 'st.dataNote', {kb}); });
   if (cfg.supabaseUrl && cfg.supabaseAnonKey) import('../core/backend.js').then(b => b.renderAccount($('#cloud'))).catch(err => { $('#cloud').innerHTML = `<p class="small dn">${esc(String(err.message || err))}</p>`; });
+  return () => offData();
 }

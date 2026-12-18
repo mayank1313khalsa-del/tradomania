@@ -45,6 +45,13 @@ class Repo(unittest.TestCase):
         self.assertEqual(root, sorted([".claude-plugin", "LICENSE", "README.md", "tests",
                                        "site", "scripts", "webtests", "supabase", "docs"] + SKILLS))
 
+    def test_server_runs_the_browser_engine(self):
+        # supabase/functions/_shared holds copies of the browser's paper engine (supabase/sync-shared.sh)
+        for f in ("paper.js", "fin.js", "util.js", "clock.js"):
+            with open(os.path.join(ROOT, "site", "js", "core", f), "rb") as a, \
+                 open(os.path.join(ROOT, "supabase", "functions", "_shared", f), "rb") as b:
+                self.assertEqual(a.read(), b.read(), f + " differs: run supabase/sync-shared.sh")
+
     def test_frontmatter_name_and_description(self):
         for s in SKILLS:
             fm, text = frontmatter(os.path.join(ROOT, s, "SKILL.md"))

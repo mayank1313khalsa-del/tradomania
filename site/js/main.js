@@ -98,6 +98,14 @@ async function route() {
 }
 export const rerender = () => { current = ''; shell(); route(); };
 
+// A sign-in link from a cloud-accounts email (backend.js) lands with its tokens in the address:
+// keep them out of the router and the address bar, and hand them to backend.js.
+const CLOUD = (window.TRADOMANIA_CONFIG || {}).supabaseUrl && (window.TRADOMANIA_CONFIG || {}).supabaseAnonKey;
+if (CLOUD && /(^#|&)(access_token|error_description|error)=/.test(location.hash)) {
+  try { sessionStorage.setItem('t2:authHash', location.hash.slice(1)); } catch (e) { /* private mode: the code still works */ }
+  history.replaceState(null, '', location.pathname + location.search + '#/settings');
+}
+
 async function boot() {
   applySettings();
   shell();
@@ -108,6 +116,7 @@ async function boot() {
   await loadSnapshot();
   startPolling(); startCrypto(); startDemo();
   paperBoot();
+  if (CLOUD) import('./core/backend.js').then(b => b.boot()).catch(e => console.warn('Cloud accounts are unavailable:', e));
   if (!settings().onboarded) { const m = await import('./pages/onboarding.js'); m.start(); }
   route();
   if (D.error && !D.engine) toast(esc(t('data.failed', {e: D.error})), 'err', 8000);
