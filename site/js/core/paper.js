@@ -361,8 +361,14 @@ export function modify(acc0, orderId, patch, ctx) {
   if (patch.qty != null) {
     const q = +patch.qty;
     if (!(q > o.filled) || !isInt(acc, q)) return {acc: acc0, error: 'qty', events: []};
-    if (o.side === 'sell' && !o.parent) { const p = pos(acc, o.sym); if (!p || q - o.filled > p.qty + 1e-9) return {acc: acc0, error: 'sellMoreThanHeld', events: []}; }
+    if (o.side === 'sell') {
+      if (o.parent) return {acc: acc0, error: 'legQty', events: []};   // a stop or target leg always covers the position
+      const p = pos(acc, o.sym);
+      const others = openOrders(acc, o.sym).filter(x => x.side === 'sell' && !x.parent && x.id !== o.id).reduce((a, x) => a + (x.qty - x.filled), 0);
+      if (!p || q - o.filled > p.qty - others + 1e-9) return {acc: acc0, error: 'sellMoreThanHeld', events: []};
+    }
     o.qty = q;
+    if (o.side === 'sell') regrowLegs(acc, o.sym);   // the legs make room for the new size, or grow back into it
   }
   if (patch.limit != null) { if (!(+patch.limit > 0) || o.type !== 'limit') return {acc: acc0, error: 'limit', events: []}; o.limit = +patch.limit; }
   if (patch.trigger != null) {

@@ -46,20 +46,34 @@ export function costInR(market, product, qty, entry, stop, exit = entry) {
 
 /** Position size: the smallest of four limits (trader-budget). Whole shares; 6 decimals for crypto. */
 export function sizePosition({entry, stop, rules, cash = Infinity, fractional = false}) {
-  const risk = entry - stop;
+  // prices with a few decimals subtract exactly (0.53 - 0.48 is 0.05, not 0.050000000000000044), as trader-budget's cents do
+  const dd = Math.max(decimals(entry), decimals(stop)), risk = dd <= 10 ? +(entry - stop).toFixed(dd) : entry - stop;
   const budget = +rules.budget;
-  const avail = Math.min(budget * (1 - (+rules.cash_buffer_pct || 0) / 100), cash);
+  // the buffer always stays in cash: what is spendable is the smaller of the budget and the cash, less
+  // the buffer, rounded to the paisa / cent the way trader-budget/size.py rounds it
+  const buffer = pyRound2(budget * (+rules.cash_buffer_pct || 0) / 100);
+  const avail = Math.max(0, pyRound2(Math.min(budget, cash) - buffer));
   const limits = [
     {key: 'maxLoss', units: risk > 0 ? (+rules.max_loss_per_trade_usd) / risk : 0},
-    {key: 'positionCap', units: budget * (+rules.max_position_pct || 100) / 100 / entry},
+    {key: 'positionCap', units: pyRound2(budget * (+rules.max_position_pct || 100) / 100) / entry},
     {key: 'maxOrder', units: (+rules.max_order_usd || Infinity) / entry},
-    {key: 'cash', units: Math.max(0, avail) / entry}
+    {key: 'cash', units: avail / entry}
   ];
   const cap = Math.min(...limits.map(l => l.units));
   const qty = !(risk > 0) || !(entry > 0) ? 0 : Math.max(0, fractional ? floorTo(cap, 6) : Math.floor(cap + 1e-9));
   const decided = limits.reduce((a, b) => b.units < a.units ? b : a);
   return {qty, risk, limits: limits.map(l => ({...l, units: fractional ? floorTo(l.units, 6) : Math.floor(l.units + 1e-9)})), decidedBy: decided.key,
           cost: qty * entry, lossAtStop: qty * Math.max(risk, 0)};
+}
+
+const decimals = x => { const t = String(x); if (/e/i.test(t)) return 99; const i = t.indexOf('.'); return i < 0 ? 0 : t.length - i - 1; };
+/** Python's round(x, 2): the exact value of the double, ties to even. A double is exactly halfway
+    between two cents only when x*8 is an odd whole number (x = k + 0.125, 0.375, ...). */
+export function pyRound2(x) {
+  if (!Number.isFinite(x)) return x;
+  const e = x * 8;
+  if (Number.isInteger(e) && Math.abs(e) % 2 === 1) { const c = Math.floor(x * 100); return (c % 2 === 0 ? c : c + 1) / 100; }
+  return +x.toFixed(2);
 }
 
 /** Every check the risk desk runs on a long trade plan. Hard checks block; soft checks warn. */

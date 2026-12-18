@@ -1,0 +1,31 @@
+name: Tests
+
+# The skills' and engine's Python tests, then the generated tests for the web app
+# (webtests/run.sh: random paper-trading sessions, sizing and costs checked against the
+# Python code, the Time Machine, the market clock and the analysis pipeline).
+on:
+  push:
+    branches-ignore: [state]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - name: Python tests (skills and engine)
+        run: python -m unittest discover -s tests -p "test_*.py"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Generated tests for the web app
+        run: ./webtests/run.sh

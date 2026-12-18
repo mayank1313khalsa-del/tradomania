@@ -433,8 +433,72 @@ def load_state(name, default):
         return default
 
 
-def broker(book, picks, prices, bars_today, rules, now_local, today_key, crypto, in_session, events):
-    """Desk 8: paper only. Opens the top picks that PASS, manages stops/targets/flat-by from 5-minute bars."""
+# Estimated charges, the same schedule as the site (site/js/core/fin.js, checked 2026-12-18):
+# India intraday at a typical discount broker, crypto at a standard 0.1 % spot fee.
+INDIA_COSTS = {"brokerage_pct": 0.0003, "brokerage_cap": 20.0, "stt_sell_pct": 0.00025, "stamp_buy_pct": 0.00003,
+               "exchange_pct": 0.0000297, "sebi_pct": 0.000001, "gst_pct": 0.18}
+CRYPTO_FEE_PCT = 0.001
+
+
+def fill_costs(crypto, side, qty, price):
+    """Charges for one fill, rounded to 4 places like the site."""
+    value = abs(qty * price)
+    if value <= 0:
+        return 0.0
+    if crypto:
+        return round(value * CRYPTO_FEE_PCT, 4)
+    c = INDIA_COSTS
+    brokerage = min(c["brokerage_cap"], value * c["brokerage_pct"])
+    exchange, sebi = value * c["exchange_pct"], value * c["sebi_pct"]
+    stt = value * c["stt_sell_pct"] if side == "sell" else 0.0
+    stamp = value * c["stamp_buy_pct"] if side == "buy" else 0.0
+    gst = (brokerage + exchange + sebi) * c["gst_pct"]
+    return round(brokerage + stt + exchange + sebi + stamp + gst, 4)
+
+
+def round_trip_costs(crypto, qty, entry, exit_px):
+    return round(fill_costs(crypto, "buy", qty, entry) + fill_costs(crypto, "sell", qty, exit_px), 4)
+
+
+def exit_from_bars(p, bars, flat):
+    """Where a position's bracket closed, from the 5-minute bars of its own day.
+
+    Only bars that start at or after the entry (the close of the bar it was opened on) count, so
+    nothing that happened before the entry can stop it out or reach the target. The stop is checked
+    first on every bar. A bar that opens below the stop fills at that open (a gap), not at the stop.
+    The target fills at the target. Returns (price, why) or (None, None)."""
+    if not bars:
+        return None, None
+    start = p["opened_min"] + 5
+    for t, bar in zip(bars["t"], bars["b"]):
+        if t < start:
+            continue
+        if t + 5 > flat:
+            break
+        if bar[2] <= p["stop"]:
+            px = min(p["stop"], bar[0])
+            return px, ("Stop hit at %s" % hm(t + 5)) + (" (opened below the stop)" if px < p["stop"] else "")
+        if bar[1] >= p["target"]:
+            return p["target"], "Target hit at %s" % hm(t + 5)
+    return None, None
+
+
+def flat_price(p, bars, flat):
+    """The close of the last bar that ended by the flat-by time, or None."""
+    if not bars:
+        return None
+    px = None
+    for t, bar in zip(bars["t"], bars["b"]):
+        if t + 5 <= flat:
+            px = bar[3]
+    return px
+
+
+def broker(book, picks, prices, bars_by_day, rules, now_local, today_key, crypto, in_session, events):
+    """Desk 8: paper only. Opens the top picks that PASS, manages stops/targets/flat-by from 5-minute bars.
+
+    bars_by_day: {sym: {day: {"t": [...], "b": [...]}}} for the last sessions, so a position is
+    always judged on the bars of the day it was opened. Estimated costs come off the cash."""
     cur = "$" if crypto else "₹"
     book.setdefault("cash", float(rules["budget"]))
     book.setdefault("start", float(rules["budget"]))
@@ -448,36 +512,34 @@ def broker(book, picks, prices, bars_today, rules, now_local, today_key, crypto,
     still = []
     for p in book["open"]:
         sym = p["sym"]
-        b = bars_today.get(sym)
-        exit_px, why = None, None
-        if b and p["day"] == b["d"]:
-            for t, bar in zip(b["t"], b["b"]):
-                if t + 5 <= p["opened_min"]:
-                    continue
-                if bar[2] <= p["stop"]:
-                    exit_px, why = p["stop"], "Stop hit at %s" % hm(t + 5)
-                    break
-                if bar[1] >= p["target"]:
-                    exit_px, why = p["target"], "Target hit at %s" % hm(t + 5)
-                    break
+        bars = (bars_by_day.get(sym) or {}).get(p["day"])
+        exit_px, why = exit_from_bars(p, bars, flat)
         if exit_px is None and (p["day"] != today_key or now_min >= flat):
-            exit_px, why = prices.get(sym, p["entry"]), "Closed at the flat-by time %s" % hm(flat)
+            fp = flat_price(p, bars, flat)
+            if fp is not None:
+                exit_px, why = fp, "Closed at the flat-by time %s" % hm(flat)
+            else:
+                exit_px, why = prices.get(sym, p["entry"]), "Closed after the flat-by time %s at the last price" % hm(flat)
         if exit_px is None:
             p["last"] = prices.get(sym, p["entry"])
             p["upnl"] = round((p["last"] - p["entry"]) * p["qty"], 2)
             still.append(p)
             continue
         pnl = round((exit_px - p["entry"]) * p["qty"], 2)
+        costs = round_trip_costs(crypto, p["qty"], p["entry"], exit_px)
+        net = round(pnl - costs, 2)
+        risk = (p["entry"] - p["stop"]) * p["qty"]
         rr = (exit_px - p["entry"]) / (p["entry"] - p["stop"])
-        book["cash"] += exit_px * p["qty"]
-        c = dict(p, exit=exit_px, pnl=pnl, R=round(rr, 2), why_exit=why, closed_at=now_local.isoformat(timespec="minutes"))
+        book["cash"] += exit_px * p["qty"] - costs
+        c = dict(p, exit=exit_px, pnl=pnl, costs=costs, net=net, R=round(rr, 2), R_net=round(net / risk, 2) if risk > 0 else None,
+                 why_exit=why, closed_at=now_local.isoformat(timespec="minutes"))
         c.pop("last", None)
         c.pop("upnl", None)
         book["closed"].append(c)
         day = book["days"].setdefault(p["day"], {"trades": 0, "pnl": 0.0})
-        day["pnl"] = round(day["pnl"] + pnl, 2)
-        events.append({"kind": "exit", "sym": sym, "text": "%s %s: %s, %s%s (%+.2fR)" % (
-            "Sold", sym, why, "+" if pnl >= 0 else "−", cur + format(abs(pnl), ",.2f"), rr)})
+        day["pnl"] = round(day["pnl"] + net, 2)
+        events.append({"kind": "exit", "sym": sym, "text": "%s %s: %s, %s%s after estimated costs (%+.2fR before costs)" % (
+            "Sold", sym, why, "+" if net >= 0 else "−", cur + format(abs(net), ",.2f"), rr)})
     book["open"] = still
     # open new ones
     day = book["days"].setdefault(today_key, {"trades": 0, "pnl": 0.0})
@@ -511,9 +573,12 @@ def broker(book, picks, prices, bars_today, rules, now_local, today_key, crypto,
     book["curve"].append([now_local.isoformat(timespec="minutes"), round(equity, 2)])
     book["curve"] = book["curve"][-3000:]
     cl = book["closed"]
-    wins = [c for c in cl if c["pnl"] > 0]
+    net_of = lambda c: c.get("net", c["pnl"])
+    wins = [c for c in cl if net_of(c) > 0]
     book["stats"] = {"trades": len(cl), "wins": len(wins), "win_rate": r(len(wins) / len(cl) * 100, 1) if cl else None,
-                     "pnl": r(sum(c["pnl"] for c in cl)), "avgR": r(sum(c["R"] for c in cl) / len(cl), 2) if cl else None,
+                     "pnl": r(sum(c["pnl"] for c in cl)), "net": r(sum(net_of(c) for c in cl)),
+                     "costs": r(sum(c.get("costs", 0) for c in cl)),
+                     "avgR": r(sum(c["R"] for c in cl) / len(cl), 2) if cl else None,
                      "return_pct": r((equity / book["start"] - 1) * 100)}
     return book
 
@@ -560,7 +625,8 @@ def main():
             S[item["sym"]] = {"kind": "crypto" if kind == "crypto" else "stock", "item": item, "row": row, "days": days, "D": D}
             fn = item["sym"].replace("&", "_") + ".json"
             with open(os.path.join(OUT, "bars", fn), "w") as fh:
-                slim = [{"d": d["d"], "t": d["t"], "b": [[r(x, nd) for x in b] for b in d["b"]]} for d in days]
+                # v: volume per bar (Yahoo's, 0 where it reports none), so the site can read liquidity
+                slim = [{"d": d["d"], "t": d["t"], "b": [[r(x, nd) for x in b] for b in d["b"]], "v": d["v"]} for d in days]
                 json.dump({"sym": item["sym"], "tz": "UTC" if kind == "crypto" else "IST", "days": slim}, fh, separators=(",", ":"))
     for k in rows:
         order = [i["sym"] for i in uni[k]]
@@ -734,12 +800,12 @@ def main():
     # ---- 8 broker (paper), 9 alerts
     events = []
     prices = {sym: s["row"]["price"] for sym, s in S.items()}
-    bars_today = {sym: {"d": s["days"][-1]["d"], "t": s["days"][-1]["t"], "b": s["days"][-1]["b"]} for sym, s in S.items() if s["days"]}
+    bars_by_day = {sym: {d["d"]: {"t": d["t"], "b": d["b"]} for d in s["days"][-3:]} for sym, s in S.items() if s["days"]}
     books = {}
     for kind, key in (("stock", "india"), ("crypto", "crypto")):
         ins, mn, now_local = session(kind)
         book = load_state("book-%s.json" % key, {})
-        books[key] = broker(book, picks[kind][:5], prices, bars_today, rules[key], now_local,
+        books[key] = broker(book, picks[kind][:5], prices, bars_by_day, rules[key], now_local,
                             now_local.strftime("%Y-%m-%d"), kind == "crypto", ins, events)
         with open(os.path.join(STATE, "book-%s.json" % key), "w") as fh:
             json.dump(books[key], fh, separators=(",", ":"))

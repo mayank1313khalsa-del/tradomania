@@ -43,7 +43,7 @@ class Repo(unittest.TestCase):
         root = sorted(d for d in os.listdir(ROOT)
                       if not d.startswith(skip) and d not in ("trader", "state"))  # trader/ is your own config and logs
         self.assertEqual(root, sorted([".claude-plugin", "LICENSE", "README.md", "tests",
-                                       "site", "scripts"] + SKILLS))
+                                       "site", "scripts", "webtests", "supabase", "docs"] + SKILLS))
 
     def test_frontmatter_name_and_description(self):
         for s in SKILLS:
@@ -74,10 +74,11 @@ class Repo(unittest.TestCase):
     def test_readme_carries_the_reel_copy(self):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
             readme = " ".join(fh.read().split())
-        self.assertTrue(readme.startswith("# The Day Trader skill"))
-        for line in (ABOUT,
-                     "https://github.com/Jakeschincariol/day-trader-skill install skill",
-                     "/plugin marketplace add Jakeschincariol/day-trader-skill",
+        # this fork leads with Tradomania; the skill pack's own copy follows under its heading
+        self.assertTrue(readme.startswith("# Tradomania"))
+        for line in (ABOUT, "## The Day Trader skill",
+                     "https://github.com/mayank1313khalsa-del/tradomania install skill",
+                     "/plugin marketplace add mayank1313khalsa-del/tradomania",
                      "/plugin install day-trader-skill@day-trader-skill",
                      "## Fine print"):
             self.assertIn(line, readme)

@@ -19,7 +19,8 @@ export function money(v, cur = 'INR', opts = {}) {
   if (v == null || !Number.isFinite(+v)) return '–';
   const n = +v, s = curSym(cur), d = opts.d ?? (opts.whole ? 0 : Math.min(dp(n), opts.max ?? 8));
   const body = Math.abs(n).toLocaleString(cur === 'INR' || cur === 'DEMO' ? 'en-IN' : 'en-US', {minimumFractionDigits: opts.whole ? 0 : Math.min(d, 2), maximumFractionDigits: d});
-  const sign = n < 0 ? '−' : opts.sign && n > 0 ? '+' : '';
+  const shown = +Math.abs(n).toFixed(d);   // the sign follows what is shown: never "−₹0.00"
+  const sign = n < 0 && shown > 0 ? '−' : opts.sign && n > 0 && shown > 0 ? '+' : '';
   return cur === 'USDT' ? `${sign}${body} USDT` : `${sign}${s}${body}`;
 }
 export const price = (v, cur) => money(v, cur);
@@ -51,7 +52,8 @@ export function rng32(seed) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 export function csv(rows) {
-  const q = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  // a text cell that starts like a formula is prefixed with ' so a spreadsheet shows it as text (numbers are left alone)
+  const q = v => { let s = v == null ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && !/^[-+]?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return rows.map(r => r.map(q).join(',')).join('\n');
 }
 export function download(name, text, type = 'text/csv') {

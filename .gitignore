@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 trader/
 .DS_Store
+webtests/fixtures/
