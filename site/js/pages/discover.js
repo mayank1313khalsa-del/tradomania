@@ -40,7 +40,7 @@ export function render(v, [sym]) {
     <p class="footnote">${esc(t('data.delayedNote'))}</p>`;
   const chg = r => { const qq = quote(r.sym); const b = qq?.open24 || r.prev; return b && qq?.price ? (qq.price / b - 1) * 100 : (r.chg ?? 0); };
   const draw = () => {
-    let rows = [...D.universe, ...DEMO].filter(r => filter === 'all' || r.kind === filter);
+    let rows = [...D.universe, ...DEMO].filter(r => filter === 'all' ? r.kind !== 'demo' : r.kind === filter);
     if (q) rows = rows.filter(r => r.sym.toLowerCase().includes(q) || (r.name || '').toLowerCase().includes(q) || (r.sector || '').toLowerCase().includes(q));
     rows.sort(sort === 'name' ? (a, b) => (a.name || a.sym).localeCompare(b.name || b.sym) : sort === 'gainers' ? (a, b) => chg(b) - chg(a) : sort === 'losers' ? (a, b) => chg(a) - chg(b) : (a, b) => Math.abs(chg(b)) - Math.abs(chg(a)));
     v.querySelector('#dl').innerHTML = rows.length ? rows.map(r => symRow(r)).join('') : `<li>${empty(esc(t('pick.none', {q})))}</li>`;

@@ -74,12 +74,14 @@ export function replay({cand, entry, stop, target, n = 10000, seed = 19, costR =
   };
 }
 
-export function verdict(tf, sf, tR) {
+/** Verdict on the share of decided replays that hit the target first, against the share needed to
+    break even. costR (round-trip costs in R) raises that bar; with costR 0 it matches the skill. */
+export function verdict(tf, sf, tR, costR = 0) {
   const side = tf + sf;
   if (side <= 0) return {key: 'tooFew'};
-  const share = tf / side * 100, be = 100 / (1 + tR), a = share - be;
-  if (Math.abs(a) < 5) return {key: tR === 1 ? 'coinFlip' : 'breakEven', share, be};
-  return {key: (Math.abs(a) < 15 ? 'leans' : 'strongly') + (a > 0 ? 'Target' : 'Stop'), share, be};
+  const share = tf / side * 100, be = 100 / (1 + tR), beNet = Math.min(100, 100 * (1 + costR) / (1 + tR)), a = share - beNet;
+  if (Math.abs(a) < 5) return {key: tR === 1 && costR < 0.02 ? 'coinFlip' : 'breakEven', share, be, beNet};
+  return {key: (Math.abs(a) < 15 ? 'leans' : 'strongly') + (a > 0 ? 'Target' : 'Stop'), share, be, beNet};
 }
 
 /** The same rule on every past session, one by one. rule: {mode:'orb'|'time', stopKind, stopPct, tR, start, orMin, until, winA, winB, atMin} */

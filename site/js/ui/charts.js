@@ -60,10 +60,12 @@ export class Candles extends Base {
       const y = s.Y(l.v), col = C[l.color] || l.color || C.text;
       g.strokeStyle = col; g.lineWidth = l.drag ? 1.6 : 1.2; g.setLineDash(l.dash === false ? [] : [6, 5]);
       g.beginPath(); g.moveTo(0, y); g.lineTo(this.w - s.padR, y); g.stroke(); g.setLineDash([]);
-      // label tag on the right
-      const txt = (l.label || '') + ' ' + fmtP(l.v); g.font = '600 11.5px Inter, system-ui'; const tw = g.measureText(txt).width + 12;
-      g.fillStyle = col; roundRect(g, this.w - s.padR + 2, y - 10, Math.min(tw, s.padR + 80), 20, 6); g.fill();
-      g.fillStyle = l.color === 'text' ? C.bg2 : '#04101a'; g.fillText(txt, this.w - s.padR + 8, y + 4); g.font = FONT;
+      // the price in a tag inside the right-hand gutter, the name above the line at the plot's edge
+      const txt = fmtP(l.v); g.font = '600 11.5px Inter, system-ui'; const tw = Math.min(g.measureText(txt).width + 12, s.padR - 2);
+      g.fillStyle = col; roundRect(g, this.w - tw - 1, y - 10, tw, 20, 6); g.fill();
+      g.fillStyle = l.color === 'text' ? C.bg2 : '#04101a'; g.fillText(txt, this.w - tw + 5, y + 4);
+      if (l.label) { g.font = '600 11px Inter, system-ui'; g.fillStyle = col; g.textAlign = 'right'; g.fillText(l.label, this.w - s.padR - (l.drag ? 26 : 6), y - 5); g.textAlign = 'left'; }
+      g.font = FONT;
       if (l.drag) { g.fillStyle = col; g.beginPath(); g.arc(this.w - s.padR - 14, y, 6, 0, 7); g.fill(); g.strokeStyle = C.bg2; g.lineWidth = 2; g.stroke(); }
     }
     for (const m of marks) { if (m.i == null || m.i >= show) continue; g.strokeStyle = C[m.color] || C.text; g.lineWidth = 2; g.beginPath(); g.arc(s.X(m.i), s.Y(m.v), 6, 0, 7); g.stroke(); }

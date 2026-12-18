@@ -147,7 +147,8 @@ export const pastOf = (days, mode) => mode === 'next' ? days : days.slice(0, -1)
 export function exitPlan(days, chart, ent, ctx) {
   const P = PROFILE[ctx.market], s = ctx.settings;
   const entry = ent.entry ?? (ent.mode === 'waiting' ? ent.need : ent.observed || chart.last);   // a waiting plan is priced at the trigger level
-  const OR = chart.OR;
+  // planning for the next session: its opening range does not exist yet, so OR-based stops are not possible
+  const orUnknown = ent.mode === 'next', OR = orUnknown ? null : chart.OR;
   let rule = s.stopRule || 'auto';
   if (+s.stopPrice > 0 && +s.stopPrice < entry) rule = 'custom';
   else if (rule === 'custom') rule = 'auto';
@@ -166,7 +167,7 @@ export function exitPlan(days, chart, ent, ctx) {
   if (typical && risk < typical) flags.push('tight');
   if (risk / entry > (ctx.market === 'crypto' ? 0.05 : 0.03)) flags.push('wide');
   const until = toMin(ctx.rules.flat_by) || P.end;
-  return {status: flags.includes('tight') ? 'warning' : 'done', rule, stopPct, entry, stop, target, tR, risk, riskPct: risk / entry * 100, typicalWiggle: typical, flags, until, entryMin: em, mode: ent.mode};
+  return {status: flags.includes('tight') ? 'warning' : 'done', rule, stopPct, entry, stop, target, tR, risk, riskPct: risk / entry * 100, typicalWiggle: typical, flags, until, entryMin: em, mode: ent.mode, orUnknown: orUnknown && rule === 'pct' && (s.stopRule || 'auto') !== 'pct'};
 }
 
 // ---------------------------------------------------------------- 8 history: the same rule on past sessions
@@ -207,7 +208,7 @@ export function monteCarlo(days, plan, ctx, costR, onProgress, rule) {
   if (!g) g = replay({cand, entry: plan.entry, stop: plan.stop, target: plan.target, n: 10000, seed, costR, grid, fanCap: 0, sampleK: 0, checkpoints: 2}).grid;
   const ms = performance.now() - t0;
   const oos = outOfSample(past, P.full, rule, {seed});
-  const v = verdict(sim.tf, sim.sf, sim.tR);
+  const v = verdict(sim.tf, sim.sf, sim.tR, costR);
   const minutesFan = sim.fan.idx.map(i => minutes[i] + 5);
   return {status: sim.evNet < 0 ? 'warning' : 'done', ...sim, grid: g, verdict: v, sessions: pool.length, minutes: minutesFan, lookahead, oos, ms,
     poolRows: cand.reduce((a, c) => a + c.length / 4, 0)};
@@ -264,7 +265,7 @@ export function summarize(all, ctx) {
   if (entry.mode === 'triggered' && !entry.rebased && entry.movedPct > 0.5) reasonsAgainst.push({k: 'moved', p: {pct: entry.movedPct}});
   invalid.push({k: 'stopBreak', p: {stop: exit?.stop}});
   if (ctx.market === 'india') invalid.push({k: 'flatBy', p: {t: ctx.rules.flat_by}});
-  if (chart?.OR) invalid.push({k: 'backInRange', p: {lvl: chart.OR.hi}});
+  if (entry.OR && (entry.mode === 'triggered' || entry.mode === 'waiting')) invalid.push({k: 'backInRange', p: {lvl: entry.OR.hi}});
   if (news) invalid.push({k: 'newsShock', p: {}});
   const elevated = (mc && mc.evNet <= 0) || (history && history.all.fired >= 8 && history.all.avgRNet <= 0) || (trend?.flags || []).some(f => f === 'volatile' || f === 'overbought' || f === 'downtrend')
     || volume?.tier === 'low' || (exit?.flags || []).includes('tight') || (news?.tone ?? 0) < 0 || data.stale || (entry.movedPct > 0.5) || entry.rebased;

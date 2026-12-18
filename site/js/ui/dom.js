@@ -66,15 +66,24 @@ export function toast(msg, kind = 'info', ms = 4200) {
 }
 
 // ---------------------------------------------------------------- numbers that count to their value
-export function countUp(el, to, fmt = v => Math.round(v).toLocaleString('en-IN'), ms = 900) {
+export function countUp(el, to, fmt = v => Math.round(v).toLocaleString('en-IN'), ms = 900, start) {
   if (!el) return;
-  const from = +el.dataset.v || 0; el.dataset.v = to;
-  if (reduced() || !Number.isFinite(to) || from === to) { el.textContent = fmt(to); return; }
+  const from = start ?? (+el.dataset.v || 0); el.dataset.v = to;
+  if (reduced() || document.hidden || !Number.isFinite(to) || from === to) { el.textContent = fmt(to); return; }
   const t0 = performance.now();
   const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - (1 - k) ** 3; el.textContent = fmt(from + (to - from) * e); if (k < 1 && el.isConnected) requestAnimationFrame(step); };
   requestAnimationFrame(step);
+  setTimeout(() => { if (el.isConnected && +el.dataset.v === to) el.textContent = fmt(to); }, ms + 150);   // frames pause in background tabs: always land on the true value
 }
-export function animateNumbers(root) { for (const el of $$('[data-count]', root)) countUp(el, +el.dataset.count, el.dataset.fmt ? FMT[el.dataset.fmt] : undefined); }
+// numbers that are redrawn (a wallet on every price tick) animate from their last shown value, not from zero
+const LAST = new Map();
+export function animateNumbers(root) {
+  for (const el of $$('[data-count]', root)) {
+    const to = +el.dataset.count, key = el.dataset.key, fmt = el.dataset.fmt ? FMT[el.dataset.fmt] : undefined;
+    countUp(el, to, fmt, 900, key ? (LAST.has(key) ? LAST.get(key) : 0) : undefined);
+    if (key) LAST.set(key, to);
+  }
+}
 const FMT = {
   int: v => Math.round(v).toLocaleString('en-IN'),
   inr: v => '₹' + Math.round(v).toLocaleString('en-IN'),
@@ -94,6 +103,6 @@ export function onSeg(root, name, fn) {
   });
 }
 export const rangeFill = el => { const p = (el.value - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', p + '%'); };
-export const info = term => `<button type="button" class="info" data-term="${esc(term)}" aria-label="${esc(t('explain.btn'))}: ${esc(term)}">i</button>`;
+export const info = term => `<button type="button" class="infobtn" data-term="${esc(term)}" aria-label="${esc(t('explain.btn'))}: ${esc(term)}">i</button>`;
 export const skel = (h = 18, w = '100%') => `<div class="skeleton" style="height:${h}px;width:${w}"></div>`;
 export const empty = (msg, ic = 'info') => `<div class="empty">${icon(ic)}<div>${msg}</div></div>`;

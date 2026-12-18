@@ -72,15 +72,17 @@ export function startCrypto() {
 }
 function connect() {
   clearTimeout(wsTimer);
-  try { ws && ws.close(); } catch (e) {}
+  // retire the old socket first, with its handlers detached, so its late close event cannot start a reconnect loop
+  if (ws) { const old = ws; ws = null; old.onopen = old.onmessage = old.onclose = old.onerror = null; try { old.close(); } catch (e) {} }
   if (!navigator.onLine) { feed.state = 'offline'; emit('feed', feed); return; }
   const streams = cryptoSyms().flatMap(s => [s.toLowerCase() + 'usdt@bookTicker', s.toLowerCase() + 'usdt@miniTicker']).join('/');
   const url = WS_HOSTS[hostIx % WS_HOSTS.length] + streams;
   feed.state = 'connecting'; feed.host = url.split('/')[2]; emit('feed', feed);
-  let opened = false;
-  try { ws = new WebSocket(url); } catch (e) { return retry(); }
-  const guard = setTimeout(() => { if (!opened) { try { ws.close(); } catch (e) {} } }, 9000);
-  ws.onmessage = ev => {
+  let opened = false, sock;
+  try { sock = ws = new WebSocket(url); } catch (e) { return retry(); }
+  const guard = setTimeout(() => { if (!opened && ws === sock) { try { sock.close(); } catch (e) {} } }, 9000);
+  sock.onmessage = ev => {
+    if (ws !== sock) return;
     opened = true; clearTimeout(guard);
     let m; try { m = JSON.parse(ev.data).data; } catch (e) { return; }
     if (!m || !m.s) return;
@@ -93,16 +95,25 @@ function connect() {
     if (feed.state !== 'live') { feed.state = 'live'; feed.retries = 0; stopRest(); emit('feed', feed); }
     emit('quote', sym);
   };
-  ws.onclose = () => { clearTimeout(guard); if (feed.state === 'live' || feed.state === 'connecting') { feed.state = 'reconnecting'; emit('feed', feed); } retry(); };
-  ws.onerror = () => {};
+  sock.onclose = () => {
+    clearTimeout(guard);
+    if (ws !== sock) return;
+    ws = null;
+    if (feed.state !== 'offline') { feed.state = 'reconnecting'; emit('feed', feed); }
+    retry();
+  };
+  sock.onerror = () => {};
 }
 function retry() {
+  clearTimeout(wsTimer);
   feed.retries++;
   hostIx++;                                    // alternate hosts on every failure
   startRest();                                 // keep quotes coming while the socket is down
   const wait = Math.min(30000, 1000 * 2 ** Math.min(feed.retries, 5));
   wsTimer = setTimeout(connect, wait);
 }
+// a socket can go quiet without closing (sleeping laptop, captive Wi-Fi): reconnect when nothing arrives for 45 s
+setInterval(() => { if (ws && feed.state === 'live' && Date.now() - (feed.lastMsg || 0) > 45000) { feed.state = 'reconnecting'; emit('feed', feed); connect(); } }, 15000);
 function startRest() {
   if (restTimer) return;
   const poll = async () => {

@@ -2,10 +2,10 @@
 // result are kept apart because they mean different things: your own paper trades, the
 // engine's automated paper trades, the engine's backtests, and saved simulations.
 import {t, add} from '../core/i18n.js';
-import {store, on} from '../core/store.js';
+import {store, on, settings} from '../core/store.js';
 import {D} from '../core/data.js';
 import {fmtIST, fmtUTC} from '../core/clock.js';
-import {esc, num, pct, money, cls, mean, round} from '../core/util.js';
+import {esc, num, pct, money, cls, mean, round, fmtR} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {seg, onSeg, info, empty, sheet, sheetHead, animateNumbers} from '../ui/dom.js';
 import {Area} from '../ui/charts.js';
@@ -43,11 +43,15 @@ add({
 
 const accCur = {india: 'INR', crypto: 'USDT', demo: 'DEMO'};
 const fmtT = (ms, m) => m === 'india' ? fmtIST(new Date(ms), {date: true}) + ' IST' : fmtUTC(new Date(ms), {date: true});
-const Rf = x => x == null || !isFinite(x) ? '–' : (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2) + 'R';
+const Rf = x => fmtR(x);
+// engine timestamps are ISO strings in the market's own clock; show them the way the rest of the app does
+const whenEng = (iso, m) => { const d = Date.parse(iso); if (!Number.isFinite(d)) return iso || ''; return m === 'crypto' ? fmtUTC(new Date(d), {date: true}) : fmtIST(new Date(d), {date: true}) + ' IST'; };
 
 export function render(v, [tabArg]) {
   let tab = ['mine', 'engine', 'backtests', 'sims'].includes(tabArg) ? tabArg : 'mine';
-  let market = 'india', charts = [], offs = [];
+  // open on the account that has something in it, else the one chosen at the welcome step
+  const busy = PC.MARKETS.find(m => { const a = PC.account(m); return a && (a.trades.length || Object.keys(a.positions).length); });
+  let market = busy || (settings().homeMarket === 'crypto' ? 'crypto' : 'india'), charts = [], offs = [];
   v.innerHTML = `<div class="pagehead"><div><div class="eyebrow cy">${esc(t('nav.portfolio'))}</div><h1>${esc(t('pf.title'))}</h1><p>${esc(t('pf.sub'))}</p></div></div>
     <div class="chips scroll" role="tablist">${['mine', 'engine', 'backtests', 'sims'].map(k => `<button class="chip" role="tab" data-tab="${k}" aria-selected="${k === tab}" aria-pressed="${k === tab}">${esc(t('pf.t.' + k))}</button>`).join('')}</div>
     <div id="pbody" class="section"></div>`;
@@ -74,7 +78,7 @@ export function render(v, [tabArg]) {
       <div class="tile"><div class="small muted">${esc(t('pf.winsLosses'))} ${info('winRate')}</div><div class="v num"><span class="up">${S.wins}</span> / <span class="dn">${S.losses}</span></div><div class="small faint">${S.winRate != null ? esc(t('pf.winRate')) + ' ' + S.winRate.toFixed(0) + '%' : ''}</div></div>
       <div class="tile"><div class="small muted">${esc(t('pf.net'))}</div><div class="v num ${cls(S.net)}">${f(S.net)}</div><div class="small faint">${esc(t('pf.gross'))} ${f(S.gross)}</div></div>
       <div class="tile"><div class="small muted">${esc(t('pf.costs'))} ${info('costs')}</div><div class="v num">${f(S.costs)}</div></div>
-      <div class="tile"><div class="small muted">${esc(t('pf.dd'))} ${info('drawdown')}</div><div class="v num dn">${S.dd.abs ? '−' + f(S.dd.abs) : f(0)}</div><div class="small faint">${S.dd.pct ? '−' + S.dd.pct.toFixed(2) + '%' : ''}</div></div>
+      <div class="tile"><div class="small muted">${esc(t('pf.dd'))} ${info('drawdown')}</div><div class="v num ${S.dd.abs > 0 ? 'dn' : ''}">${S.dd.abs ? f(-S.dd.abs) : f(0)}</div><div class="small faint">${S.dd.pct ? '−' + S.dd.pct.toFixed(2) + '%' : ''}</div></div>
       <div class="tile"><div class="small muted">${esc(t('pf.avgWin'))}</div><div class="v num up">${S.avgWin != null ? f(S.avgWin) : '–'}</div></div>
       <div class="tile"><div class="small muted">${esc(t('pf.avgLoss'))}</div><div class="v num dn">${S.avgLoss != null ? f(S.avgLoss) : '–'}</div></div>
       <div class="tile"><div class="small muted">${esc(t('pf.pf'))} ${info('profitFactor')}</div><div class="v num">${S.profitFactor == null ? '–' : isFinite(S.profitFactor) ? S.profitFactor.toFixed(2) : '∞'}</div></div>
@@ -150,7 +154,7 @@ export function render(v, [tabArg]) {
       <div class="stack" style="margin-top:14px"><div class="card"><div class="cardhead"><h3>${icon('engine')} ${esc(t('pf.t.engine'))}</h3><span class="runbadge replay">${esc(E.built_ist || '')}</span></div>${statTiles(S, em, f)}
         <p class="small faint" style="margin:10px 0 0">${esc(t('tr.equity') === 'tr.equity' ? 'Account value' : t('tr.equity'))}: ${money(B.equity, cur)} · start ${money(B.start, cur)} · ${esc(t('pf.estCosts'))} ${money(S.costs, cur)}</p></div>
       <div class="card"><div id="ecurve" class="chart h200"></div></div>
-      ${(B.open || []).length ? `<div class="card"><h3>${esc(t('pf.open'))}</h3><ul class="list">${B.open.map(p => `<li><div class="grow"><b>${esc(p.sym)}</b> <span class="small faint">${esc(p.name || '')}</span><div class="small muted num">${p.qty} @ ${fp(p.entry)} · stop ${fp(p.stop)} · target ${fp(p.target)} · ${esc(p.opened_at || '')}</div></div><div class="right num ${cls(p.upnl)}">${p.upnl != null ? f(p.upnl) : '–'}</div></li>`).join('')}</ul></div>` : ''}
+      ${(B.open || []).length ? `<div class="card"><h3>${esc(t('pf.open'))}</h3><ul class="list">${B.open.map(p => `<li><div class="grow"><b>${esc(p.sym)}</b> <span class="small faint">${esc(p.name || '')}</span><div class="small muted num">${p.qty} @ ${fp(p.entry)} · stop ${fp(p.stop)} · target ${fp(p.target)} · ${esc(whenEng(p.opened_at, em))}</div></div><div class="right num ${cls(p.upnl)}">${p.upnl != null ? f(p.upnl) : '–'}</div></li>`).join('')}</ul></div>` : ''}
       ${calendar(byDay, f)}
       <div class="card"><h3>${icon('history')} ${esc(t('pf.list'))}</h3>${closed.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>Day</th><th></th><th class="r">Entry → exit</th><th class="r">${esc(t('pf.gross'))}</th><th class="r">${esc(t('pf.estCosts'))}</th><th class="r">${esc(t('pf.net'))}</th><th>Why</th></tr></thead><tbody>${closed.slice().reverse().map(c => `<tr><td class="small">${esc(c.day)}</td><td><b>${esc(c.sym)}</b> <span class="small faint">${c.qty}</span></td><td class="r num small">${fp(c.entry)} → ${fp(c.exit)}</td><td class="r num ${cls(c.gross)}">${f(c.gross)}</td><td class="r num">${money(c.costs, cur)}</td><td class="r num ${cls(c.net)}"><b>${f(c.net)}</b></td><td class="small faint">${esc(c.why_exit || '')}</td></tr>`).join('')}</tbody></table></div>` : empty(esc(t('pf.engineNone')), 'engine')}</div></div>`;
     if (curve.length >= 3) charts.push(new Area(body.querySelector('#ecurve'), {values: curve.map(c => c[1]), base: B.start, color: B.equity >= B.start ? 'em' : 'rd', labels: [(B.curve[0][0] || '').slice(0, 16).replace('T', ' '), (B.curve[B.curve.length - 1][0] || '').slice(0, 16).replace('T', ' ')], fmt: x => money(x, cur), tipLabel: i => B.curve[i][0].replace('T', ' ')}));

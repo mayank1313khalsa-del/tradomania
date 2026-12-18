@@ -5,7 +5,7 @@ import {t, add} from '../core/i18n.js';
 import {settings, setSettings, on} from '../core/store.js';
 import {D, quote, findSym, feed, DEMO} from '../core/data.js';
 import {fmtIST, fmtUTC, NSE} from '../core/clock.js';
-import {esc, num, pct, round, ago, download, csv, cls, dp, clamp, hm, floorTo} from '../core/util.js';
+import {esc, num, pct, round, ago, download, csv, cls, dp, clamp, hm, floorTo, qtyFmt} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {seg, onSeg, info, empty, toast, sheet, sheetHead, confirmBox, animateNumbers} from '../ui/dom.js';
 import {Area} from '../ui/charts.js';
@@ -41,9 +41,10 @@ add({
   'tr.fromPlan': ['Filled in from your analysis of {s}. Check every number before you place it.', '{s} के आपके विश्लेषण से भरा गया। लगाने से पहले हर अंक जाँचें।', '{s} ke aapke analysis se bhara. Lagane se pehle har number check karo.'],
   'tr.waitFor': ['The analysis said: wait for a 5-minute close above {p}. Consider a limit order or wait.', 'विश्लेषण ने कहा: {p} के ऊपर 5-मिनट क्लोज़ का इंतज़ार करें। लिमिट ऑर्डर या इंतज़ार पर विचार करें।', 'Analysis ne kaha: {p} ke upar 5-minute close ka wait karo. Limit order ya wait socho.'],
   'tr.pv.title': ['Before you place it', 'लगाने से पहले', 'Lagane se pehle'], 'tr.pv.px': ['Estimated price', 'अनुमानित भाव', 'Estimated price'], 'tr.pv.ref': ['Reference', 'संदर्भ', 'Reference'],
+  'tr.youGet': ['You receive', 'आपको मिलेंगे', 'Aapko milenge'], 'tr.sellPl': ['Result after all costs', 'सभी लागतों के बाद नतीजा', 'Saari costs ke baad result'],
   'tr.pv.value': ['Order value', 'ऑर्डर मूल्य', 'Order value'], 'tr.pv.costs': ['Costs', 'लागत', 'Costs'], 'tr.pv.total': ['Total', 'कुल', 'Total'], 'tr.pv.cashAfter': ['Cash after', 'बाद में नक़द', 'Baad mein cash'],
   'tr.pv.loss': ['Loss if the stop fills at the stop', 'स्टॉप पर भरने पर नुकसान', 'Stop pe fill hone pe loss'], 'tr.pv.gain': ['Gain if the target fills', 'टारगेट भरने पर फ़ायदा', 'Target fill hone pe gain'], 'tr.pv.rr': ['Reward-to-risk', 'रिवॉर्ड-टू-रिस्क', 'Reward-to-risk'],
-  'tr.pv.slip': ['includes {b} bps estimated spread and slippage', 'इसमें {b} bps अनुमानित स्प्रेड और स्लिपेज', 'isme {b} bps estimated spread aur slippage'], 'tr.pv.walk': ['bigger than the best price\'s size: part fills at worse prices', 'सबसे अच्छे भाव की मात्रा से बड़ा: कुछ हिस्सा ख़राब भाव पर', 'best price ki quantity se bada: kuch hissa kharab price pe'],
+  'tr.pv.slip': ['about {p}% estimated spread and slippage included', 'लगभग {p}% अनुमानित स्प्रेड और स्लिपेज शामिल', 'lagbhag {p}% estimated spread aur slippage shamil'], 'tr.pv.walk': ['bigger than the best price\'s size: part fills at worse prices', 'सबसे अच्छे भाव की मात्रा से बड़ा: कुछ हिस्सा ख़राब भाव पर', 'best price ki quantity se bada: kuch hissa kharab price pe'],
   'tr.pv.limitNote': ['A limit order fills only at {p} or better. The cash is held while it waits.', 'लिमिट ऑर्डर सिर्फ़ {p} या बेहतर पर भरता है। इंतज़ार में नक़द रोका जाता है।', 'Limit order sirf {p} ya better pe fill hota hai. Wait mein cash roka jaata hai.'],
   'tr.pv.gapNote': ['A stop is an order, not a promise: after a gap it fills at the next price, which can be worse.', 'स्टॉप एक ऑर्डर है, वादा नहीं: गैप के बाद यह अगले भाव पर भरता है, जो ख़राब हो सकता है।', 'Stop ek order hai, promise nahi: gap ke baad ye agle price pe fill hota hai, jo kharab ho sakta hai.'],
   'tr.cost.brokerage': ['Brokerage', 'ब्रोकरेज', 'Brokerage'], 'tr.cost.stt': ['STT', 'STT', 'STT'], 'tr.cost.exchange': ['Exchange charges', 'एक्सचेंज शुल्क', 'Exchange charges'], 'tr.cost.sebi': ['SEBI fee', 'SEBI शुल्क', 'SEBI fee'],
@@ -161,8 +162,8 @@ export function render(v, [mArg, symArg]) {
     const day = PC.dayKey(market), d0 = a.dayStart[day] ?? (a.curve.find(c => PC.dayKey(market, new Date(c[0])) === day)?.[1]) ?? a.start;
     const today = eq - d0, since = eq - a.start, invested = Object.values(a.positions).reduce((s, p) => s + p.qty * (mk[p.sym] ?? p.avg), 0);
     const fmt = {india: 'inr2', crypto: 'usdt', demo: 'demo'}[market];
-    $('#wallet').innerHTML = `<div class="cardhead"><h3>${icon('wallet')} ${esc(t('tr.equity'))} <span class="tag">${esc(marketName(market))}</span></h3><span class="small faint">${esc(t('c.paperOnly'))}</span></div>
-      <div class="hero"><div class="big num" data-count="${eq}" data-fmt="${fmt}">${fmtMoney(eq, market)}</div>
+    $('#wallet').innerHTML = `<div class="cardhead"><h3>${icon('wallet')} ${esc(t('tr.equity'))}</h3><span class="tag">${esc(marketName(market))}</span></div>
+      <div class="hero"><div class="big num" data-count="${eq}" data-key="eq-${market}" data-fmt="${fmt}">${fmtMoney(eq, market)}</div>
       <div class="row" style="gap:16px;margin-top:6px"><span class="num ${cls(today)}">${fmtMoney(today, market, {sign: true})} ${esc(t('tr.today'))}</span><span class="num ${cls(since)}">${fmtMoney(since, market, {sign: true})} (${pct(since / a.start * 100)}) ${esc(t('tr.sinceStart'))}</span></div></div>
       <div class="tiles" style="margin-top:14px">
         <div class="tile"><div class="small muted">${esc(t('tr.cash'))}</div><div class="v num">${fmtMoney(a.cash, market)}</div></div>
@@ -186,15 +187,27 @@ export function render(v, [mArg, symArg]) {
 
   // ---------------------------------------------------------------- positions and orders
   function legsOf(a, sym) { const o = a.orders.filter(x => x.sym === sym && x.parent && (x.status === 'open' || x.status === 'partial')); return {stop: o.find(x => x.type === 'stop'), tp: o.find(x => x.type === 'limit')}; }
+  let posSig = '';
   function drawPositions() {
     const a = acc(), mk = PC.marksFor(a), list = Object.values(a.positions);
     $('#poscount').textContent = list.length;
-    if (!list.length) { $('#positions').innerHTML = empty(esc(t('tr.noPos')), 'wallet'); return; }
+    if (!list.length) { posSig = ''; $('#positions').innerHTML = empty(esc(t('tr.noPos')), 'wallet'); return; }
+    // when only prices moved, update the numbers in place: rebuilding the list every second would steal keyboard focus
+    const sig = market + '#' + list.map(p => { const L = legsOf(a, p.sym); return [p.sym, p.qty, p.avg, p.product, L.stop?.trigger, L.tp?.limit].join(':'); }).join('|');
+    if (sig === posSig) {
+      for (const p of list) {
+        const el = v.querySelector(`#positions li.pos[data-sym="${CSS.escape(p.sym)}"] .pnl`); if (!el) continue;
+        const m = mk[p.sym] ?? p.avg, pl = p.qty * (m - p.avg);
+        el.className = 'num pnl ' + cls(pl); el.innerHTML = `${fmtMoney(pl, market, {sign: true})} <span class="small">(${pct((m / p.avg - 1) * 100)})</span>`;
+      }
+      return;
+    }
+    posSig = sig;
     $('#positions').innerHTML = `<ul class="list">${list.map(p => {
       const m = mk[p.sym] ?? p.avg, pl = p.qty * (m - p.avg), plp = (m / p.avg - 1) * 100, L = legsOf(a, p.sym), row = findSym(p.sym) || {sym: p.sym, kind: market === 'crypto' ? 'crypto' : market === 'demo' ? 'demo' : 'stock'};
       const ql = quoteLabel(p.sym);
       return `<li class="pos" data-sym="${esc(p.sym)}">${symBadge(row)}<div class="grow"><div class="row between"><b>${esc(p.sym)}</b><span class="num pnl ${cls(pl)}">${fmtMoney(pl, market, {sign: true})} <span class="small">(${pct(plp)})</span></span></div>
-        <div class="small muted num">${num(p.qty, qd(market))} ${esc(units(market))} · ${esc(t('tr.avg'))} ${fmtPx(p.avg, market)} · ${esc(t('tr.now'))} <span data-px="${esc(p.sym)}">${fmtPx(m, market)}</span>${market === 'india' ? ' · ' + esc(t('tr.' + p.product)) : ''}</div>
+        <div class="small muted num">${qtyFmt(p.qty, qd(market))} ${esc(units(market))} · ${esc(t('tr.avg'))} ${fmtPx(p.avg, market)} · ${esc(t('tr.now'))} <span data-px="${esc(p.sym)}">${fmtPx(m, market)}</span>${market === 'india' ? ' · ' + esc(t('tr.' + p.product)) : ''}</div>
         <div class="small faint" data-qlabel="${esc(p.sym)}">${quoteDot(ql.kind)}${esc(ql.text)}</div>
         <div class="small ${L.stop ? '' : 'warn'}" style="margin-top:2px">${L.stop || L.tp ? esc(t('tr.legs', {s: L.stop ? fmtPx(L.stop.trigger, market) : '–', g: L.tp ? fmtPx(L.tp.limit, market) : '–'})) : icon('warn') + ' ' + esc(t('tr.noLegs'))}</div>
         <div class="row" style="margin-top:8px;gap:6px"><button class="btn sm" data-a="sellpos" data-sym="${esc(p.sym)}">${esc(t('tr.sellPart'))}</button><button class="btn sm ghost" data-a="protect" data-sym="${esc(p.sym)}">${icon('shield')}${esc(t('tr.protect'))}</button>
@@ -207,8 +220,8 @@ export function render(v, [mArg, symArg]) {
     $('#ordcount').textContent = list.length;
     if (!list.length) { $('#orders').innerHTML = empty(esc(t('tr.noOrders')), 'clock'); return; }
     $('#orders').innerHTML = `<ul class="list">${list.map(o => `<li><div class="grow"><div class="row between"><b>${esc(o.sym)}</b><span class="tag ${o.side === 'buy' ? 'em' : o.type === 'stop' ? 'rd' : 'cy'}">${esc(orderKind(o))}</span></div>
-      <div class="small muted num">${num(o.qty, qd(market))} ${esc(units(market))}${o.limit ? ' @ ' + fmtPx(o.limit, market) : ''}${o.trigger ? ' · ' + esc(t('tr.o.stop')) + ' ' + fmtPx(o.trigger, market) : ''}${o.sl ? ' · SL ' + fmtPx(o.sl, market) : ''}${o.tp ? ' · TP ' + fmtPx(o.tp, market) : ''}</div>
-      <div class="small faint">${o.filled > 0 ? esc(t('tr.o.filled', {f: num(o.filled, qd(market)), q: num(o.qty, qd(market))})) + ' · ' : ''}${esc(t('tr.st.' + o.status))}${o.expires ? ' · ' + esc(t('tr.o.expires', {t: fmtT(o.expires, market)})) : ''}</div></div>
+      <div class="small muted num">${qtyFmt(o.qty, qd(market))} ${esc(units(market))}${o.limit ? ' @ ' + fmtPx(o.limit, market) : ''}${o.trigger ? ' · ' + esc(t('tr.o.stop')) + ' ' + fmtPx(o.trigger, market) : ''}${o.sl ? ' · SL ' + fmtPx(o.sl, market) : ''}${o.tp ? ' · TP ' + fmtPx(o.tp, market) : ''}</div>
+      <div class="small faint">${o.filled > 0 ? esc(t('tr.o.filled', {f: qtyFmt(o.filled, qd(market)), q: qtyFmt(o.qty, qd(market))})) + ' · ' : ''}${esc(t('tr.st.' + o.status))}${o.expires ? ' · ' + esc(t('tr.o.expires', {t: fmtT(o.expires, market)})) : ''}</div></div>
       <div class="row" style="gap:6px"><button class="btn sm ghost" data-a="modify" data-id="${esc(o.id)}">${esc(t('tr.modify'))}</button><button class="btn sm danger" data-a="cancel" data-id="${esc(o.id)}">${esc(t('tr.cancel'))}</button></div></li>`).join('')}</ul>`;
   }
   function drawHistory() {
@@ -216,16 +229,16 @@ export function render(v, [mArg, symArg]) {
     if (histTab === 'trades') {
       const rows = [...a.trades.filter(x => x.status === 'closed'), ...(a.archive || []).map(x => ({...x, _arch: true}))].sort((x, y) => y.closedAt - x.closedAt);
       box.innerHTML = rows.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>${esc(t('c.date') === 'c.date' ? 'Closed' : t('c.date'))}</th><th></th><th class="r">${esc(t('tr.entry'))}</th><th class="r">${esc(t('tr.exits'))}</th><th class="r">${esc(t('tr.pv.costs'))}</th><th class="r">${esc(t('tr.closedNet'))}</th><th class="r adv-only">R</th></tr></thead><tbody>${rows.map(x => `
-        <tr class="btnrow" data-a="trade" data-id="${esc(x.id)}" tabindex="0"><td class="small">${esc(fmtT(x.closedAt, market))}${x._arch ? ` <span class="tag">${esc(t('tr.archived'))}</span>` : ''}</td><td><b>${esc(x.sym)}</b> <span class="small faint">${num(x.bought, qd(market))}</span>${x.notes ? ' ' + icon('pencil') : ''}</td>
+        <tr class="btnrow" data-a="trade" data-id="${esc(x.id)}" tabindex="0"><td class="small">${esc(fmtT(x.closedAt, market))}${x._arch ? ` <span class="tag">${esc(t('tr.archived'))}</span>` : ''}</td><td><b>${esc(x.sym)}</b> <span class="small faint">${qtyFmt(x.bought, qd(market))}</span>${x.notes ? ' ' + icon('pencil') : ''}</td>
         <td class="r num">${fmtPx(x.entryAvg, market)}</td><td class="r num">${fmtPx(x.exitAvg, market)}</td><td class="r num">${fmtMoney(x.costs, market)}</td><td class="r num ${cls(x.net)}">${fmtMoney(x.net, market, {sign: true})}</td><td class="r num adv-only ${cls(x.R)}">${x.R != null ? (x.R >= 0 ? '+' : '−') + Math.abs(x.R).toFixed(2) : '–'}</td></tr>`).join('')}</tbody></table></div>` : empty(esc(t('tr.noHist')), 'history');
     } else if (histTab === 'orders') {
       const rows = a.orders.slice().reverse().slice(0, 200);
       box.innerHTML = rows.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>Time</th><th>${esc(t('c.symbol') === 'c.symbol' ? 'Symbol' : t('c.symbol'))}</th><th>Type</th><th class="r">${esc(t('tr.qty'))}</th><th class="r">Price</th><th>Status</th></tr></thead><tbody>${rows.map(o => `
-        <tr><td class="small">${esc(fmtT(o.created, market))}</td><td><b>${esc(o.sym)}</b></td><td class="small">${esc(orderKind(o))}</td><td class="r num">${num(o.filled, qd(market))}/${num(o.qty, qd(market))}</td><td class="r num">${o.avgPx ? fmtPx(o.avgPx, market) : o.limit ? fmtPx(o.limit, market) : o.trigger ? fmtPx(o.trigger, market) : '–'}</td><td class="small">${esc(t('tr.st.' + o.status))}${o.reason && o.reason !== 'user' ? ' · ' + esc(t('pe.' + o.reason) === 'pe.' + o.reason ? o.reason : t('pe.' + o.reason)) : ''}</td></tr>`).join('')}</tbody></table></div>` : empty(esc(t('tr.noHist')), 'history');
+        <tr><td class="small">${esc(fmtT(o.created, market))}</td><td><b>${esc(o.sym)}</b></td><td class="small">${esc(orderKind(o))}</td><td class="r num">${qtyFmt(o.filled, qd(market))}/${qtyFmt(o.qty, qd(market))}</td><td class="r num">${o.avgPx ? fmtPx(o.avgPx, market) : o.limit ? fmtPx(o.limit, market) : o.trigger ? fmtPx(o.trigger, market) : '–'}</td><td class="small">${esc(t('tr.st.' + o.status))}${o.reason && o.reason !== 'user' ? ' · ' + esc(t('pe.' + o.reason) === 'pe.' + o.reason ? o.reason : t('pe.' + o.reason)) : ''}</td></tr>`).join('')}</tbody></table></div>` : empty(esc(t('tr.noHist')), 'history');
     } else if (histTab === 'fills') {
       const rows = a.fills.slice().reverse().slice(0, 300);
       box.innerHTML = rows.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>Time</th><th>${esc(t('c.symbol') === 'c.symbol' ? 'Symbol' : t('c.symbol'))}</th><th>Side</th><th class="r">${esc(t('tr.qty'))}</th><th class="r">Price</th><th class="r">${esc(t('tr.pv.costs'))}</th><th class="adv-only">Price source</th></tr></thead><tbody>${rows.map(f => `
-        <tr><td class="small">${esc(fmtT(f.at, market))}</td><td><b>${esc(f.sym)}</b></td><td class="small ${f.side === 'buy' ? 'up' : 'dn'}">${esc(t('tr.o.' + f.side))}${f.why && f.why !== 'market' ? ' · ' + esc(t('tr.why.' + f.why) === 'tr.why.' + f.why ? f.why : t('tr.why.' + f.why)) : ''}</td><td class="r num">${num(f.qty, qd(market))}</td><td class="r num">${fmtPx(f.px, market)}</td><td class="r num">${fmtMoney(f.costs.total, market)}</td><td class="small faint adv-only">${esc(f.src || '')}${f.bid ? ` · bid ${fmtPx(f.bid, market)} ask ${fmtPx(f.ask, market)}` : ''}</td></tr>`).join('')}</tbody></table></div>` : empty(esc(t('tr.noHist')), 'history');
+        <tr><td class="small">${esc(fmtT(f.at, market))}</td><td><b>${esc(f.sym)}</b></td><td class="small ${f.side === 'buy' ? 'up' : 'dn'}">${esc(t('tr.o.' + f.side))}${f.why && f.why !== 'market' ? ' · ' + esc(t('tr.why.' + f.why) === 'tr.why.' + f.why ? f.why : t('tr.why.' + f.why)) : ''}</td><td class="r num">${qtyFmt(f.qty, qd(market))}</td><td class="r num">${fmtPx(f.px, market)}</td><td class="r num">${fmtMoney(f.costs.total, market)}</td><td class="small faint adv-only">${esc(f.src || '')}${f.bid ? ` · bid ${fmtPx(f.bid, market)} ask ${fmtPx(f.ask, market)}` : ''}</td></tr>`).join('')}</tbody></table></div>` : empty(esc(t('tr.noHist')), 'history');
     } else {
       const rows = (a.resets || []).slice().reverse();
       box.innerHTML = rows.length ? `<ul class="list">${rows.map(r => `<li><div class="grow"><b>${esc(fmtT(r.at, market))}</b><div class="small muted">${fmtMoney(r.from, market)} → ${fmtMoney(r.equity, market)} (${pct((r.equity / r.from - 1) * 100)}) · ${esc(t('tr.capital'))}: ${fmtMoney(r.to, market)}</div></div></li>`).join('')}</ul>` : empty(esc(t('tr.noHist')), 'history');
@@ -239,19 +252,19 @@ export function render(v, [mArg, symArg]) {
     const rules = PC.rulesFor(market), held = acc().positions[T.sym];
     if (market !== 'india') T.product = 'spot';
     else if (T.product === 'spot') T.product = 'intraday';
-    $('#ticket').innerHTML = `<div class="cardhead"><h3>${icon('trade')} ${esc(t('tr.ticket'))}</h3><span class="tag em">${esc(t('c.paperOnly'))}</span></div>
+    $('#ticket').innerHTML = `<div class="cardhead"><h3>${icon('trade')} ${esc(t('tr.ticket'))}</h3><span class="tag em">${esc(t('c.paperTag'))}</span></div>
       ${T.fromPlan ? `<div class="banner vi small" style="margin-bottom:10px">${icon('ai')}<div>${esc(t('tr.fromPlan', {s: T.sym}))}${T.plan?.waitFor ? '<br>' + esc(t('tr.waitFor', {p: fmtPx(T.plan.waitFor, market)})) : ''}</div></div>` : ''}
-      <button class="btnrow card flat tight" id="tsym" style="width:100%;display:flex;gap:12px;align-items:center;text-align:left">${symBadge(row)}<div class="grow"><b>${esc(row.name || row.sym)}</b><div class="small faint">${esc(row.sym)}${held ? ' · ' + esc(t('tr.held')) + ' ' + num(held.qty, qd(market)) : ''}</div></div><span class="small cy">${esc(t('tr.choose'))} ${icon('chevron')}</span></button>
+      <button class="btnrow card flat tight" id="tsym" style="width:100%;display:flex;gap:12px;align-items:center;text-align:left">${symBadge(row)}<div class="grow"><b>${esc(row.name || row.sym)}</b><div class="small faint">${esc(row.sym)}<span id="theld">${held ? ' · ' + esc(t('tr.held')) + ' ' + qtyFmt(held.qty, qd(market)) : ''}</span></div></div><span class="small cy">${esc(t('tr.choose'))} ${icon('chevron')}</span></button>
       <div id="tq" class="row between" style="margin:10px 2px" aria-live="polite"></div>
       ${seg('side', [['buy', t('tr.buy')], ['sell', t('tr.sell')]], T.side, 'full buy')}
       <div class="row" style="gap:8px;margin-top:10px">${seg('otype', [['market', t('tr.market')], ['limit', t('tr.limit')]], T.type, 'full')}</div>
       <label class="field" style="margin-top:12px"><span class="row between"><span>${esc(t('tr.qty'))} <span class="faint small">(${esc(units(market))})</span></span><span class="row" style="gap:4px">${T.side === 'sell' && held ? [25, 50, 100].map(p => `<button type="button" class="chip" data-qp="${p}">${p === 100 ? esc(t('tr.all')) : p + '%'}</button>`).join('') : ''}</span></span>
         <input class="input num" id="tqty" inputmode="decimal" value="${esc(T.qty)}" placeholder="0" autocomplete="off"></label>
-      <label class="field" ${T.type === 'limit' ? '' : 'hidden'} id="tlimw">${esc(t('tr.limitPx'))} ${info('limitOrder')}<input class="input num" id="tlim" inputmode="decimal" value="${esc(T.limit)}" autocomplete="off"></label>
-      <div ${T.side === 'buy' ? '' : 'hidden'} id="tbr"><div class="grid g2"><label class="field">${esc(t('tr.sl'))} ${info('stopLoss')}<input class="input num" id="tsl" inputmode="decimal" value="${esc(T.sl)}" autocomplete="off"></label>
-        <label class="field">${esc(t('tr.tp'))} ${info('target')}<input class="input num" id="ttp" inputmode="decimal" value="${esc(T.tp)}" autocomplete="off"></label></div>
+      <label class="field" ${T.type === 'limit' ? '' : 'hidden'} id="tlimw"><span class="flabel">${esc(t('tr.limitPx'))} ${info('limitOrder')}</span><input class="input num" id="tlim" inputmode="decimal" value="${esc(T.limit)}" autocomplete="off"></label>
+      <div ${T.side === 'buy' ? '' : 'hidden'} id="tbr"><div class="grid g2"><label class="field"><span class="flabel">${esc(t('tr.sl'))} ${info('stopLoss')}</span><input class="input num" id="tsl" inputmode="decimal" value="${esc(T.sl)}" autocomplete="off"></label>
+        <label class="field"><span class="flabel">${esc(t('tr.tp'))} ${info('target')}</span><input class="input num" id="ttp" inputmode="decimal" value="${esc(T.tp)}" autocomplete="off"></label></div>
         <button type="button" class="linkbtn small" data-a="sizerisk">${icon('shield')}${esc(t('tr.sizeRisk'))}</button> <span class="small faint">${esc(t('tr.sizeRiskNote', {m: fmtMoney(+rules.max_loss_per_trade_usd, market)}))}</span></div>
-      ${market === 'india' ? `<div class="field">${esc(t('tr.product'))} ${info('intraday')}${seg('prod', [['intraday', t('tr.intraday')], ['delivery', t('tr.delivery')]], T.product, 'full')}<span class="small faint">${T.product === 'intraday' ? esc(t('tr.intradayNote')) : ''}</span></div>`
+      ${market === 'india' ? `<div class="field"><span class="flabel">${esc(t('tr.product'))} ${info('intraday')}</span>${seg('prod', [['intraday', t('tr.intraday')], ['delivery', t('tr.delivery')]], T.product, 'full')}<span class="small faint">${T.product === 'intraday' ? esc(t('tr.intradayNote')) : ''}</span></div>`
         : `<div class="field">${esc(t('tr.tif'))}${seg('tif', [['gtc', t('tr.gtc')], ['day', t('tr.day')]], T.tif, 'full')}</div>`}
       <div class="preview" id="tpv"></div>
       <button class="btn ${T.side === 'buy' ? 'primary' : 'danger'} block" id="treview" style="margin-top:12px">${esc(t('tr.review'))}</button>
@@ -276,7 +289,7 @@ export function render(v, [mArg, symArg]) {
     const pv = PC.previewOrder(market, req());
     const e = pv.est, rows = [];
     if (e) {
-      rows.push([t('tr.pv.px'), `${fmtPx(e.px, market)}${pv.type === 'market' ? ` <span class="small faint">(${esc(e.refKind)} ${fmtPx(e.ref, market)}${e.bps ? ', ' + esc(t('tr.pv.slip', {b: e.bps})) : ''})</span>` : ''}`]);
+      rows.push([t('tr.pv.px'), `${fmtPx(e.px, market)}${pv.type === 'market' ? `<div class="small faint" style="font-weight:400">${esc(e.refKind)} ${fmtPx(e.ref, market)}${e.bps ? ' · ' + esc(t('tr.pv.slip', {p: (e.bps / 100).toFixed(e.bps < 1 ? 4 : 3)})) : ''}</div>` : ''}`]);
       rows.push([t('tr.pv.value'), fmtMoney(e.value, market)]);
       rows.push([t('tr.pv.costs'), fmtMoney(e.costs.total, market)]);
       rows.push([`<b>${esc(t('tr.pv.total'))}</b>`, `<b>${fmtMoney(e.total, market)}</b>`]);
@@ -290,16 +303,16 @@ export function render(v, [mArg, symArg]) {
       ${pv.warnings.map(c => `<div class="small warn" style="margin-top:6px">${icon('warn')} ${esc(t('pw.' + c))}</div>`).join('')}`;
     $('#treview').disabled = !pv.ok && !(pv.errors.length === 1 && pv.errors[0] === 'duplicateRecent');
   }
-  const schedulePreview = () => { clearTimeout(pvTimer); pvTimer = setTimeout(() => { updateQuote(); updatePreview(); }, 250); };
+  const schedulePreview = () => { if (pvTimer) return; pvTimer = setTimeout(() => { pvTimer = null; updateQuote(); updatePreview(); }, 400); };   // throttled: live prices tick many times a second
 
   function reviewSheet() {
     const r0 = req(), pv = PC.previewOrder(market, r0);
     if (!pv.ok && !(pv.errors.length === 1 && pv.errors[0] === 'duplicateRecent')) { updatePreview(); return; }
     const e = pv.est, c = e.costs;
     const costRows = Object.entries({brokerage: c.brokerage, stt: c.stt, exchange: c.exchange, sebi: c.sebi, stamp: c.stamp, gst: c.gst, dp: c.dp, fee: c.fee}).filter(([, x]) => x > 0);
-    const s = sheet(sheetHead(`${t('tr.o.' + pv.side)} ${num(pv.qty, qd(market))} ${T.sym}`, esc(t(pv.type === 'limit' ? 'tr.limit' : 'tr.market')) + ' · ' + esc(marketName(market))) + `
+    const s = sheet(sheetHead(`${t('tr.o.' + pv.side)} ${qtyFmt(pv.qty, qd(market))} ${T.sym}`, esc(t(pv.type === 'limit' ? 'tr.limit' : 'tr.market')) + ' · ' + esc(marketName(market))) + `
       <div class="banner ok small" style="margin-bottom:12px">${icon('lock')}<div>${esc(t('tr.paperOnly'))}</div></div>
-      <dl class="kv"><dt>${esc(t('tr.pv.px'))}</dt><dd class="num">${fmtPx(e.px, market)}</dd><dt>${esc(t('tr.pv.ref'))}</dt><dd class="num small">${esc(e.refKind)} ${fmtPx(e.ref, market)}${e.bps ? ' · ' + esc(t('tr.pv.slip', {b: e.bps})) : ''}${e.walked ? ' · ' + esc(t('tr.pv.walk')) : ''}</dd>
+      <dl class="kv"><dt>${esc(t('tr.pv.px'))}</dt><dd class="num">${fmtPx(e.px, market)}</dd><dt>${esc(t('tr.pv.ref'))}</dt><dd class="num small">${esc(e.refKind)} ${fmtPx(e.ref, market)}${e.bps ? ' · ' + esc(t('tr.pv.slip', {p: (e.bps / 100).toFixed(e.bps < 1 ? 4 : 3)})) : ''}${e.walked ? ' · ' + esc(t('tr.pv.walk')) : ''}</dd>
         <dt>${esc(t('tr.pv.value'))}</dt><dd class="num">${fmtMoney(e.value, market)}</dd>${costRows.map(([k, x]) => `<dt class="small faint">· ${esc(t('tr.cost.' + k))}</dt><dd class="num small">${fmtMoney(x, market, {d: 2})}</dd>`).join('')}
         <dt><b>${esc(t('tr.pv.total'))}</b></dt><dd class="num"><b>${fmtMoney(e.total, market)}</b></dd><dt>${esc(t('tr.pv.cashAfter'))}</dt><dd class="num">${fmtMoney(e.cashAfter, market)}</dd>
         ${e.lossAtStop != null ? `<dt>${esc(t('tr.pv.loss'))}</dt><dd class="num dn">−${fmtMoney(e.lossAtStop, market)}</dd>` : ''}${e.gainAtTarget != null ? `<dt>${esc(t('tr.pv.gain'))}</dt><dd class="num up">+${fmtMoney(e.gainAtTarget, market)}</dd>` : ''}${e.rr != null ? `<dt>${esc(t('tr.pv.rr'))}</dt><dd class="num">${e.rr.toFixed(2)}</dd>` : ''}</dl>
@@ -315,7 +328,7 @@ export function render(v, [mArg, symArg]) {
       const fills = (r.events || []).filter(x => x.type === 'fill');
       if (!fills.length && r.order?.status === 'open') toast(esc(t('tr.queued', {p: fmtPx(r.order.limit, market)})), 'ok', 6000);
       showEvents(r.events || [], false);
-      T.key = PC.newKey(); T.qty = ''; T.fromPlan = null;
+      T.key = PC.newKey(); T.qty = ''; T.sl = ''; T.tp = ''; T.limit = T.type === 'limit' ? T.limit : ''; T.fromPlan = null;   // a fresh ticket, so old levels are not reused by accident
       drawTicket();
     });
   }
@@ -331,7 +344,7 @@ export function render(v, [mArg, symArg]) {
   function sellSheet(sym) {
     const a = acc(), p = a.positions[sym]; if (!p) return;
     const q = quote(sym);
-    const s = sheet(sheetHead(`${t('tr.sellPart')}: ${sym}`, `${num(p.qty, qd(market))} ${esc(units(market))} · ${esc(t('tr.avg'))} ${fmtPx(p.avg, market)}`) + `
+    const s = sheet(sheetHead(`${t('tr.sellPart')}: ${sym}`, `${qtyFmt(p.qty, qd(market))} ${esc(units(market))} · ${esc(t('tr.avg'))} ${fmtPx(p.avg, market)}`) + `
       <div class="chips" style="margin-bottom:10px">${[25, 50, 75, 100].map(x => `<button class="chip" data-p="${x}">${x === 100 ? esc(t('tr.all')) : x + '%'}</button>`).join('')}</div>
       <label class="field">${esc(t('tr.qty'))}<input class="input num" id="sq" inputmode="decimal" value="${p.qty}"></label><div class="preview" id="spv"></div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-close>${esc(t('c.cancel'))}</button><button class="btn danger" id="sgo">${esc(t('tr.place'))}</button></div>`);
@@ -341,8 +354,11 @@ export function render(v, [mArg, symArg]) {
       const box = s.el.querySelector('#spv');
       if (!(qty > 0) || !qq) { box.innerHTML = `<div class="small dn">${esc(t(qty > 0 ? 'pe.noQuote' : 'pe.qty'))}</div>`; return; }
       const pv = PC.P_.preview({...a, orders: a.orders.map(o => o.parent ? {...o, qty: o.filled} : o)}, {sym, side: 'sell', type: 'market', qty, product: p.product}, qq, PC.ctxFor(market, sym, {confirmDup: true}));
-      const e = pv.est, pl = e ? qty * (e.px - p.avg) - e.costs.total : null;
-      box.innerHTML = e ? `<dl class="kv"><dt>${esc(t('tr.pv.px'))}</dt><dd class="num">${fmtPx(e.px, market)}</dd><dt>${esc(t('tr.pv.costs'))}</dt><dd class="num">${fmtMoney(e.costs.total, market)}</dd><dt>${esc(t('tr.pv.total'))}</dt><dd class="num">${fmtMoney(e.total, market)}</dd><dt>P&amp;L</dt><dd class="num ${cls(pl)}">${fmtMoney(pl, market, {sign: true})}</dd></dl>` : '';
+      // the result counts this sale's costs and the share of the buying costs that belongs to the units sold
+      const tr = a.trades.find(x => x.id === p.trade), buyCosts = tr ? a.fills.filter(f => f.sym === sym && f.side === 'buy' && f.at >= tr.openedAt).reduce((x, f) => x + (f.costs?.total || 0), 0) : 0;
+      const buyShare = tr?.bought > 0 ? buyCosts * qty / tr.bought : 0;
+      const e = pv.est, pl = e ? qty * (e.px - p.avg) - e.costs.total - buyShare : null;
+      box.innerHTML = e ? `<dl class="kv"><dt>${esc(t('tr.pv.px'))}</dt><dd class="num">${fmtPx(e.px, market)}</dd><dt>${esc(t('tr.pv.costs'))}</dt><dd class="num">${fmtMoney(e.costs.total, market)}</dd><dt>${esc(t('tr.youGet'))}</dt><dd class="num">${fmtMoney(e.total, market)}</dd><dt>${esc(t('tr.sellPl'))}</dt><dd class="num ${cls(pl)}">${fmtMoney(pl, market, {sign: true})}</dd></dl>` : '';
       box.innerHTML += pv.errors.map(c => `<div class="small dn">${icon('x')} ${esc(errText(c))}</div>`).join('');
       s.el.querySelector('#sgo').disabled = !pv.ok;
     };
@@ -394,8 +410,8 @@ export function render(v, [mArg, symArg]) {
     const a = acc(), x = a.trades.find(y => y.id === tradeId) || (a.archive || []).find(y => y.id === tradeId); if (!x) return;
     const tags = new Set(x.tags || []);
     const s = sheet(sheetHead(`${x.sym} · ${t('tr.journal')}`, `${esc(fmtT(x.openedAt, market))} → ${x.closedAt ? esc(fmtT(x.closedAt, market)) : esc(t('tr.st.open'))}`) + `
-      <dl class="kv"><dt>${esc(t('tr.entry'))}</dt><dd class="num">${num(x.bought, qd(market))} @ ${fmtPx(x.entryAvg || x.buyValue / x.bought, market)}</dd>
-        ${(x.exits || []).map(e => `<dt class="small">${esc(t('tr.exits'))} · ${esc(fmtT(e.at, market, false))}${e.why && e.why !== 'market' ? ' · ' + esc(t('tr.why.' + e.why) === 'tr.why.' + e.why ? e.why : t('tr.why.' + e.why)) : ''}</dt><dd class="num small">${num(e.qty, qd(market))} @ ${fmtPx(e.px, market)}</dd>`).join('')}
+      <dl class="kv"><dt>${esc(t('tr.entry'))}</dt><dd class="num">${qtyFmt(x.bought, qd(market))} @ ${fmtPx(x.entryAvg || x.buyValue / x.bought, market)}</dd>
+        ${(x.exits || []).map(e => `<dt class="small">${esc(t('tr.exits'))} · ${esc(fmtT(e.at, market, false))}${e.why && e.why !== 'market' ? ' · ' + esc(t('tr.why.' + e.why) === 'tr.why.' + e.why ? e.why : t('tr.why.' + e.why)) : ''}</dt><dd class="num small">${qtyFmt(e.qty, qd(market))} @ ${fmtPx(e.px, market)}</dd>`).join('')}
         <dt>${esc(t('tr.pv.costs'))}</dt><dd class="num">${fmtMoney(x.costs, market)}</dd>${x.status === 'closed' ? `<dt>${esc(t('tr.closedNet'))}</dt><dd class="num ${cls(x.net)}">${fmtMoney(x.net, market, {sign: true})}</dd><dt>${esc(t('tr.r'))} ${info('R')}</dt><dd class="num">${x.R != null ? x.R.toFixed(2) + 'R' : '–'}</dd>` : ''}
         ${x.stop0 ? `<dt>${esc(t('tr.o.stop'))}</dt><dd class="num">${fmtPx(x.stop0, market)}</dd>` : ''}${x.target0 ? `<dt>${esc(t('tr.o.tp'))}</dt><dd class="num">${fmtPx(x.target0, market)}</dd>` : ''}</dl>
       ${x.plan ? `<details class="more"><summary>${icon('ai')} ${esc(t('tr.plan'))}</summary><div class="small muted">${esc(t('state.' + x.plan.state))} · ${fmtPx(x.plan.entry, market)} / ${fmtPx(x.plan.stop, market)} / ${fmtPx(x.plan.target, market)}${x.plan.tf != null ? ` · ${esc(t('w.tf'))} ${(x.plan.tf * 100).toFixed(1)}% · ${esc(t('w.sf'))} ${(x.plan.sf * 100).toFixed(1)}% · ${x.plan.n} replays, seed ${x.plan.seed}` : ''}</div></details>` : ''}
@@ -435,7 +451,7 @@ export function render(v, [mArg, symArg]) {
     const pre = settled ? t('ev.away') : '';
     for (const e of events) {
       let msg = null, kind = 'info';
-      if (e.type === 'fill') { const m = findSym(e.sym) ? marketOf(findSym(e.sym)) : market; msg = t('ev.fill.' + e.side, {q: num(e.qty, qd(m)), s: e.sym, p: fmtPx(e.px, m)}) + (e.partial ? t('ev.partial') : '') + (e.why === 'stop' ? t('ev.byStop') : e.side === 'sell' && e.why === 'limit' ? '' : ''); kind = 'ok'; }
+      if (e.type === 'fill') { const m = findSym(e.sym) ? marketOf(findSym(e.sym)) : market; msg = t('ev.fill.' + e.side, {q: qtyFmt(e.qty, qd(m)), s: e.sym, p: fmtPx(e.px, m)}) + (e.partial ? t('ev.partial') : '') + (e.why === 'stop' ? t('ev.byStop') : e.side === 'sell' && e.why === 'limit' ? '' : ''); kind = 'ok'; }
       else if (e.type === 'closed') { const a = acc(); const tr = a.trades.find(x => x.id === e.trade); msg = t('ev.closed', {s: e.sym, n: fmtMoney(e.net, tr ? market : market, {sign: true})}); kind = e.net >= 0 ? 'ok' : 'warn'; }
       else if (e.type === 'expired') msg = t('ev.expired', {s: e.sym});
       else if (e.type === 'squareOff') { msg = t('ev.squareOff', {s: e.sym}); kind = 'warn'; }
@@ -485,11 +501,13 @@ export function render(v, [mArg, symArg]) {
     if (qp) { const held = acc().positions[T.sym]; if (held) { const x = +qp.dataset.qp; T.qty = String(x === 100 ? held.qty : market === 'crypto' ? floorTo(held.qty * x / 100, 6) : Math.max(1, Math.floor(held.qty * x / 100))); $('#tqty').value = T.qty; updatePreview(); } }
     if (e.target.closest('#treview')) reviewSheet();
   });
-  offs.push(on('paper:changed', () => { drawAll(); updatePreview(); }));
+  const updateHeld = () => { const el = $('#theld'), held = acc().positions[T.sym]; if (el) el.textContent = held ? ' · ' + t('tr.held') + ' ' + qtyFmt(held.qty, qd(market)) : ''; };
+  offs.push(on('paper:changed', () => { drawAll(); updateHeld(); updatePreview(); }));
   offs.push(on('paper:events', ({market: m, events, settled}) => { if (m === market) showEvents(events, settled); }));
   offs.push(on('quote', sym => {
     if (sym === T.sym) schedulePreview();
-    if (acc().positions[sym]) { clearTimeout(posTimer); posTimer = setTimeout(() => { drawWallet(); drawPositions(); }, 800); }
+    // throttle, not debounce: a busy feed ticks many times a second and a debounce would never fire
+    if (acc().positions[sym] && !posTimer) posTimer = setTimeout(() => { posTimer = null; drawWallet(); drawPositions(); }, 1000);
   }));
   offs.push(on('data', () => { drawAll(); schedulePreview(); }));
   offs.push(on('feed', () => drawBanners()));

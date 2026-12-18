@@ -18,7 +18,7 @@ const NAV = [['home', 'home', 'nav.home'], ['discover', 'discover', 'nav.discove
 // links from the old one-page site keep working
 const LEGACY = {picks: 'home', book: 'portfolio/engine', desks: 'engine', market: 'discover', search: 'discover', planner: 'analysis', rules: 'settings', claude: 'engine'};
 
-let cleanup = null, current = '';
+let cleanup = null, current = '', navSeq = 0;
 const view = () => $('#view');
 
 export function applySettings(s = settings()) {
@@ -48,7 +48,7 @@ function shell() {
     <nav class="tabbar" aria-label="Main">${NAV.map(([r, ic, k]) => `<a href="#/${r}" data-r="${r}" class="${r === 'analysis' ? 'ai' : ''}">${icon(ic)}<span>${esc(t(k))}</span></a>`).join('')}</nav>
     <main id="view" tabindex="-1"></main>
   </div>
-  <button class="explainfab" id="explainfab" aria-pressed="${s.explain}">${icon('bulb')}<span>${esc(t('explain.btn'))}</span></button>`;
+  <button class="explainfab" id="explainfab" aria-pressed="${s.explain}" aria-label="${esc(t('explain.btn'))}">${icon('bulb')}<span>${esc(t('explain.btn'))}</span></button>`;
   $('#modesw').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b) return; const ns = setSettings({mode: b.dataset.mode}); applySettings(ns); for (const x of $('#modesw').children) x.setAttribute('aria-pressed', x.dataset.mode === ns.mode); toast(t(ns.mode === 'advanced' ? 'toast.adv' : 'toast.beg'), 'info', 2600); });
   $('#themebtn').addEventListener('click', () => { const ns = setSettings({theme: settings().theme === 'light' ? 'dark' : 'light'}); applySettings(ns); $('#themebtn').innerHTML = icon(ns.theme === 'light' ? 'moon' : 'sun'); });
   $('#langbtn').addEventListener('click', langSheet);
@@ -76,11 +76,22 @@ async function route() {
   const [name, ...rest] = (h || 'home').split('/');
   const key = ROUTES[name] ? name : 'home';
   for (const a of document.querySelectorAll('.tabbar a')) { if (a.dataset.r === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
-  const mod = await ROUTES[key]();
+  const my = ++navSeq;
+  let mod;
+  try { mod = await ROUTES[key](); }
+  catch (e) {
+    if (my !== navSeq) return;
+    view().innerHTML = `<div class="card" style="margin-top:20px"><h3>${icon('wifi')} This page could not load</h3><p class="muted">Check your connection, then try again. Your practice accounts are safe in this browser.</p><button class="btn" onclick="location.reload()">${icon('refresh')}Try again</button></div>`;
+    return;
+  }
+  if (my !== navSeq) return;   // a newer navigation started while this page was loading
   if (typeof cleanup === 'function') { try { cleanup(); } catch (e) {} }
   const v = view(), same = current === key;
   const swap = () => { v.innerHTML = ''; v.classList.remove('view-enter'); void v.offsetWidth; v.classList.add('view-enter'); cleanup = mod.render(v, rest); };
-  if (!same && document.startViewTransition && settings().motion !== 'reduced') document.startViewTransition(swap); else swap();
+  if (!same && document.startViewTransition && !document.hidden && settings().motion !== 'reduced' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const tr = document.startViewTransition(swap);
+    tr.ready.catch(() => {}); tr.finished.catch(() => {}); tr.updateCallbackDone?.catch(() => {});
+  } else swap();
   current = key;
   if (!same) { scrollTo({top: 0, behavior: 'instant'}); v.focus({preventScroll: true}); }
   document.title = t(NAV.find(n => n[0] === key)?.[2] || 'nav.' + key) + ' · Tradomania';

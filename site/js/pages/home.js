@@ -35,6 +35,7 @@ add({
   'home.nextOpen': ['Opens {when}', '{when} खुलेगा', '{when} khulega'],
   'home.closesIn': ['Closes 3:30 PM IST', '3:30 PM IST पर बंद', '3:30 PM IST pe band'],
   'home.dataStale': ['Prices may be old: the last update was {ago}.', 'भाव पुराने हो सकते हैं: पिछला अपडेट {ago} हुआ।', 'Prices purane ho sakte hain: last update {ago} hua.'],
+  'home.ideaLine': ['In {n} replays the stop came first {sf}% of the time and the target {tf}%. The target is {tR}× as far as the stop, so the average was {ev} times the risk, before costs.', '{n} रीप्ले में स्टॉप {sf}% बार पहले आया और टारगेट {tf}% बार। टारगेट स्टॉप से {tR} गुना दूर है, इसलिए औसत जोखिम का {ev} गुना रहा, लागत से पहले।', '{n} replays mein stop {sf}% baar pehle aaya aur target {tf}% baar. Target stop se {tR} guna door hai, isliye average risk ka {ev} guna raha, costs se pehle.'],
   'home.scoreTag': ['Score {s}/100 · ranking only', 'स्कोर {s}/100 · सिर्फ़ रैंकिंग', 'Score {s}/100 · sirf ranking'],
   'home.plannedFor': ['Planned for the next session', 'अगले सत्र के लिए योजना', 'Next session ke liye plan'],
   'home.plannedNow': ['Planned from the latest bars', 'ताज़ा बार से योजना', 'Latest bars se plan'],
@@ -94,7 +95,7 @@ function walletCard(market) {
   const fmt = market === 'india' ? 'inr2' : 'usdt';
   return `<a class="card link accent-em" id="wallet" href="#/trade/${market}" style="text-decoration:none;color:inherit">
     <div class="cardhead"><h3>${icon('wallet')} ${esc(t('home.wallet'))}</h3><span class="tag em">${esc(t('market.' + market))}</span></div>
-    <div class="big" data-count="${eq}" data-fmt="${fmt}">${fmtMoney(eq, market)}</div>
+    <div class="big" data-count="${eq}" data-key="home-eq-${market}" data-fmt="${fmt}">${fmtMoney(eq, market)}</div>
     <div class="row small" style="margin-top:6px"><span class="muted">${esc(t('home.today'))}:</span><b class="num ${cls(today)}">${fmtMoney(today, market, {sign: true})}</b><span class="faint">· ${esc(t('home.positions', {n}))}</span></div>
     <div class="row" style="margin-top:14px"><span class="btn sm primary">${icon('trade')}${esc(t('home.openTrade'))}</span></div>
     <p class="small faint" style="margin:10px 0 0">${esc(t(market === 'india' && !nseStatus(new Date(), newestStockDay() || null).open ? 'home.sessionNote' : market === 'crypto' ? 'home.cryptoNote' : 'c.paperOnly'))}</p></a>`;
@@ -133,8 +134,16 @@ function ideas(market) {
   return picks.map(p => `<a class="card link" href="#/analysis/${encodeURIComponent(p.sym)}" style="text-decoration:none;color:inherit">
     <div class="row" style="gap:10px">${symRowBadge(p)}<div class="grow"><b class="ellipsis" style="display:block">${esc(p.name)}</b><span class="small faint">${esc(p.sym)} · ${esc(p.sector || '')}</span></div></div>
     <div class="row" style="margin-top:12px;gap:8px"><span class="tag vi">${esc(t('home.scoreTag', {s: Math.round(p.score)}))}</span>${info('score')}<span class="tag">${esc(t(p.plan?.mode === 'next' ? 'home.plannedFor' : 'home.plannedNow'))}</span></div>
-    <p class="small muted" style="margin:10px 0 0">${esc(p.why?.[0] || '')}</p>
+    <p class="small muted" style="margin:10px 0 0">${esc(ideaLine(p))}</p>
     <span class="linkbtn" style="margin-top:8px">${esc(t('home.seeAnalysis'))} ${icon('right')}</span></a>`).join('');
+}
+// One plain sentence from the engine's replay numbers. The engine's own wording ("leans toward the
+// target") confuses beginners when the stop came first more often, so it is spelled out here.
+function ideaLine(p) {
+  const b = p.tm?.best;
+  if (!b || b.tf == null) return p.why?.[0] || '';
+  const r = x => Math.round(x * 100);
+  return t('home.ideaLine', {n: num(p.tm.replays), sf: r(b.sf), tf: r(b.tf), tR: b.tR, ev: (b.ev >= 0 ? '+' : '−') + Math.abs(b.ev).toFixed(2)});
 }
 const symRowBadge = p => `<div class="sym ${p.kind === 'crypto' ? 'c' : 's'}" aria-hidden="true">${esc(p.sym.slice(0, 4))}</div>`;
 function engineCard() {

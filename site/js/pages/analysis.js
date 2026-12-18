@@ -5,7 +5,7 @@ import {t, add, tri, getLang} from '../core/i18n.js';
 import {settings, setSettings, store, on} from '../core/store.js';
 import {D, quote, findSym, newestStockDay} from '../core/data.js';
 import {statusFor, fmtIST, fmtUTC, dayKeyIST} from '../core/clock.js';
-import {esc, num, pct, money, round, hm, ago, download, cls, dp, clamp} from '../core/util.js';
+import {esc, num, pct, money, round, hm, ago, download, cls, dp, clamp, fmtR, qtyFmt} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {seg, onSeg, info, empty, skel, countUp, toast, rangeFill, animateNumbers} from '../ui/dom.js';
 import {Candles, Fan, Histo} from '../ui/charts.js';
@@ -128,6 +128,7 @@ add({
   'st.closed.p': ['The NSE is closed. This plan uses the latest close ({px}) for the next session\'s first entry window ({t} IST). The next open can be far from this price.', 'NSE बंद है। यह योजना अगले सत्र की पहली एंट्री खिड़की ({t} IST) के लिए ताज़ा क्लोज़ ({px}) पर है। अगला ओपन इस भाव से काफ़ी दूर हो सकता है।', 'NSE band hai. Ye plan next session ki pehli entry window ({t} IST) ke liye latest close ({px}) pe hai. Agla open is price se kaafi door ho sakta hai.'],
   'why.noToday': ['today\'s bars have not arrived yet', 'आज के बार अभी नहीं आए', 'aaj ke bars abhi nahi aaye'],
   'r.plan': ['The practice plan', 'अभ्यास योजना', 'Practice plan'], 'r.planNote': ['Hypothetical numbers for practice. Tap any ⓘ or "Show me how".', 'अभ्यास के लिए काल्पनिक अंक। कोई ⓘ या "कैसे निकला" टैप करें।', 'Practice ke liye hypothetical numbers. Koi ⓘ ya "Show me how" tap karo.'],
+  'p.entryS': ['Entry', 'एंट्री', 'Entry'],
   'p.observed': ['Observed price', 'देखा गया भाव', 'Observed price'], 'p.entry': ['Hypothetical entry', 'काल्पनिक एंट्री', 'Hypothetical entry'], 'p.stop': ['Stop-loss', 'स्टॉप-लॉस', 'Stop-loss'], 'p.target': ['Target', 'टारगेट', 'Target'],
   'p.size': ['Position size', 'पोज़िशन साइज़', 'Position size'], 'p.loss': ['Estimated loss at stop', 'स्टॉप पर अनुमानित नुकसान', 'Stop pe estimated loss'], 'p.gain': ['Potential gain at target', 'टारगेट पर संभावित फ़ायदा', 'Target pe possible gain'],
   'p.rr': ['Reward-to-risk', 'रिवॉर्ड-टू-रिस्क', 'Reward-to-risk'], 'p.window': ['Time window', 'समय सीमा', 'Time window'],
@@ -140,6 +141,7 @@ add({
   'r.stopAt': ['Stop at', 'स्टॉप', 'Stop'], 'r.targetAt': ['Target at', 'टारगेट', 'Target'], 'r.maxLoss': ['Max loss per trade', 'प्रति ट्रेड अधिकतम नुकसान', 'Max loss per trade'],
   'r.stale': ['The simulation and history below were run for stop {s} and target {g}. Re-run them for your new levels:', 'नीचे का सिमुलेशन और इतिहास स्टॉप {s} और टारगेट {g} के लिए चला। नए स्तरों के लिए दोबारा चलाएँ:', 'Neeche ka simulation aur history stop {s} aur target {g} ke liye chala. Naye levels ke liye dobara chalao:'],
   'r.resim': ['Re-run steps 7 to 11', 'कदम 7 से 11 दोबारा चलाएँ', 'Steps 7 se 11 dobara chalao'], 'r.reset': ['Back to the rule', 'नियम पर वापस', 'Rule pe wapas'],
+  'r.noneFor': ['Nothing in the checks argues for this plan right now.', 'अभी जाँचों में इस योजना के पक्ष में कुछ नहीं।', 'Abhi checks mein is plan ke favour mein kuch nahi.'], 'r.noneAgainst': ['Nothing flagged.', 'कुछ चिह्नित नहीं।', 'Kuch flag nahi hua.'],
   'r.for': ['For', 'पक्ष में', 'Favour mein'], 'r.against': ['Against', 'विरुद्ध', 'Against'], 'r.inval': ['It is wrong if…', 'यह ग़लत है अगर…', 'Ye galat hai agar…'],
   'r.tm': ['Time Machine', 'टाइम मशीन', 'Time Machine'], 'r.tm.s': ['Simulated outcomes (a model) and real past sessions (what actually happened), kept apart.', 'सिमुलेटेड नतीजे (मॉडल) और असली पिछले सत्र (जो असल में हुआ), अलग-अलग।', 'Simulated results (model) aur asli past sessions (jo asal mein hua), alag-alag.'],
   'r.sim': ['Simulated: {n} replays', 'सिमुलेटेड: {n} रीप्ले', 'Simulated: {n} replays'], 'r.real': ['Real past sessions, same rule', 'असली पिछले सत्र, वही नियम', 'Asli past sessions, same rule'],
@@ -150,8 +152,8 @@ add({
   'r.costs': ['Costs per round trip ≈ {c}R', 'प्रति आने-जाने लागत ≈ {c}R', 'Per round trip cost ≈ {c}R'],
   'r.verdict': ['Verdict', 'निष्कर्ष', 'Verdict'],
   'v.tooFew': ['Too few outcomes to judge', 'परखने को बहुत कम नतीजे', 'Judge karne ko bahut kam results'], 'v.coinFlip': ['A coin flip', 'सिक्का उछालने जैसा', 'Coin flip jaisa'], 'v.breakEven': ['Close to break-even', 'बराबरी के क़रीब', 'Break-even ke kareeb'],
-  'v.leansTarget': ['Leans toward the target', 'टारगेट की ओर झुका', 'Target ki taraf jhuka'], 'v.stronglyTarget': ['Strongly toward the target', 'टारगेट की ओर ज़्यादा झुका', 'Target ki taraf zyada jhuka'], 'v.leansStop': ['Leans toward the stop', 'स्टॉप की ओर झुका', 'Stop ki taraf jhuka'], 'v.stronglyStop': ['Strongly toward the stop', 'स्टॉप की ओर ज़्यादा झुका', 'Stop ki taraf zyada jhuka'],
-  'v.note': ['Of replays that hit the stop or the target, {s} hit the target first. Break-even for {r}R is {b} (before costs).', 'जो रीप्ले स्टॉप या टारगेट पर पहुँचे, उनमें {s} पहले टारगेट पर। {r}R के लिए बराबरी {b} (लागत से पहले)।', 'Jo replays stop ya target pe pahunche, unme {s} pehle target pe. {r}R ke liye break-even {b} (costs se pehle).'],
+  'v.leansTarget': ['Above break-even in replays', 'रीप्ले में बराबरी से ऊपर', 'Replays mein break-even se upar'], 'v.stronglyTarget': ['Well above break-even in replays', 'रीप्ले में बराबरी से काफ़ी ऊपर', 'Replays mein break-even se kaafi upar'], 'v.leansStop': ['Below break-even in replays', 'रीप्ले में बराबरी से नीचे', 'Replays mein break-even se neeche'], 'v.stronglyStop': ['Well below break-even in replays', 'रीप्ले में बराबरी से काफ़ी नीचे', 'Replays mein break-even se kaafi neeche'],
+  'v.note': ['Of replays that hit the stop or the target, {s} hit the target first. To break even at {r}R it needs {b} before costs and {bn} after costs.', 'जो रीप्ले स्टॉप या टारगेट पर पहुँचे, उनमें {s} पहले टारगेट पर। {r}R पर बराबरी के लिए लागत से पहले {b} और लागत के बाद {bn} चाहिए।', 'Jo replays stop ya target pe pahunche, unme {s} pehle target pe. {r}R pe break-even ke liye costs se pehle {b} aur costs ke baad {bn} chahiye.'],
   'r.sessions': ['Each past session', 'हर पिछला सत्र', 'Har past session'], 'r.notFired': ['did not fire', 'नहीं लगा', 'nahi laga'],
   'r.older': ['Older two-thirds', 'पुराने दो-तिहाई', 'Purane do-tihai'], 'r.recent': ['Recent third', 'हाल का एक-तिहाई', 'Recent ek-tihai'],
   'r.oos': ['Out-of-sample check', 'आउट-ऑफ़-सैंपल जाँच', 'Out-of-sample check'],
@@ -188,6 +190,7 @@ add({
   'rs.histFew': ['Only {n} past sessions where the rule fired: a thin sample', 'सिर्फ़ {n} पिछले सत्र जहाँ नियम लगा: छोटा नमूना', 'Sirf {n} past sessions jahan rule laga: chhota sample'], 'rs.oosWorse': ['Out of sample the target came first {got}, below the {exp} expected', 'आउट-ऑफ़-सैंपल में टारगेट पहले {got}, अपेक्षित {exp} से कम', 'Out of sample mein target pehle {got}, expected {exp} se kam'],
   'rs.newsPos': ['{n} headlines, tone positive (word count)', '{n} सुर्खियाँ, टोन सकारात्मक (शब्द गिनती)', '{n} headlines, tone positive (word count)'], 'rs.newsNeg': ['{n} headlines, tone negative (word count)', '{n} सुर्खियाँ, टोन नकारात्मक (शब्द गिनती)', '{n} headlines, tone negative (word count)'], 'rs.newsNone': ['No news checked for this symbol', 'इस सिंबल की ख़बर नहीं जाँची', 'Is symbol ki news check nahi hui'],
   'rs.flag_overbought': ['RSI {rsi}: stretched after a big run', 'RSI {rsi}: बड़ी तेज़ी के बाद खिंचा हुआ', 'RSI {rsi}: badi tezi ke baad stretched'], 'rs.flag_oversold': ['RSI {rsi}: beaten down', 'RSI {rsi}: दबा हुआ', 'RSI {rsi}: beaten down'], 'rs.flag_downtrend': ['Below all three moving averages', 'तीनों मूविंग एवरेज से नीचे', 'Teeno moving averages se neeche'], 'rs.flag_volatile': ['Unusually jumpy: daily range {atr}%', 'असामान्य उछाल: दैनिक रेंज {atr}%', 'Unusual jumpy: daily range {atr}%'],
+  'l.exit.orUnknown': ['The next session has no opening range yet, so the stop is a fixed % below the entry.', 'अगले सत्र की ओपनिंग रेंज अभी नहीं बनी, इसलिए स्टॉप एंट्री से एक तय % नीचे है।', 'Next session ki opening range abhi bani nahi, isliye stop entry se fixed % neeche hai.'],
   'rs.exit_tight': ['The stop is inside normal 5-minute noise', 'स्टॉप सामान्य 5-मिनट हलचल के अंदर', 'Stop normal 5-minute noise ke andar'], 'rs.exit_wide': ['The stop is far away: each loss would be large', 'स्टॉप दूर है: हर नुकसान बड़ा होगा', 'Stop door hai: har loss bada hoga'],
   'rs.dataWarn': ['Data quality warnings (see step 1)', 'डेटा गुणवत्ता चेतावनी (कदम 1 देखें)', 'Data quality warnings (step 1 dekho)'], 'rs.moved': ['The price has run {pct} past the trigger', 'भाव ट्रिगर से {pct} आगे निकल चुका', 'Price trigger se {pct} aage nikal chuka'],
   'iv.stopBreak': ['The price trades at or below the stop ({stop})', 'भाव स्टॉप ({stop}) या नीचे जाए', 'Price stop ({stop}) ya neeche jaaye'], 'iv.flatBy': ['It is still open at {t}: close it (intraday)', '{t} तक खुला रहे: बंद करें (इंट्राडे)', '{t} tak open rahe: band karo (intraday)'], 'iv.backInRange': ['It closes back below the range high ({lvl})', 'रेंज हाई ({lvl}) के नीचे वापस बंद हो', 'Range high ({lvl}) ke neeche wapas band ho'], 'iv.newsShock': ['Major news hits the stock or the market', 'शेयर या बाज़ार पर बड़ी ख़बर आए', 'Stock ya market pe badi news aaye']
@@ -205,7 +208,7 @@ function picker(v) {
   const picks = [...(D.engine?.picks?.stock || []).slice(0, 5), ...(D.engine?.picks?.crypto || []).slice(0, 3)];
   v.innerHTML = `<div class="pagehead"><div><div class="eyebrow vi">${esc(t('nav.analysis'))}</div><h1>${esc(t('an.title'))}</h1><p>${esc(t('an.sub'))}</p></div></div>
   <div class="card accent-vi"><div class="cardhead"><h3>${icon('ai')} ${esc(t('an.how'))}</h3></div>
-    <ol class="grid g4" style="list-style:none;margin:0;padding:0;gap:10px">${STEPS.map((k, i) => `<li class="row" style="gap:10px"><span class="node" style="position:static;width:36px;height:36px">${icon(STEP_ICON[k])}</span><span class="small"><b>${i + 1}.</b> ${esc(t('s.' + k))}</span></li>`).join('')}</ol>
+    <ol class="grid g4" style="list-style:none;margin:0;padding:0;gap:10px">${STEPS.map((k, i) => `<li style="display:flex;align-items:center;gap:10px;min-width:0"><span class="node" style="position:static;width:36px;height:36px;flex:none">${icon(STEP_ICON[k])}</span><span class="small"><b>${i + 1}.</b> ${esc(t('s.' + k))}</span></li>`).join('')}</ol>
     <p class="small muted" style="margin:12px 0 0">${esc(t('an.honest'))}</p></div>
   <div class="grid g2 section" style="margin-top:16px">
     <div class="card"><h3>${esc(t('an.choose'))}</h3><div class="inputwrap" style="margin:10px 0">${icon('search')}<input class="input" id="aq" placeholder="${esc(t('pick.ph'))}" autocomplete="off"></div><ul class="list" id="al" style="max-height:420px;overflow:auto"></ul></div>
@@ -213,11 +216,11 @@ function picker(v) {
   </div>
   <details class="more section"><summary>${icon('settings')} ${esc(t('an.settings'))}</summary><div class="grid g2">
     <div class="field">${esc(t('an.pace'))}${seg('pace', [['paced', t('an.guided')], ['full', t('an.full')]], s.analysisPace)}</div>
-    <div class="field">${esc(t('an.sims'))} ${info('monteCarlo')}${seg('simn', [['10000', '10,000'], ['100000', '100,000']], String(s.simN))}</div>
-    <label class="field">${esc(t('an.seed'))} ${info('seed')}<input class="input" type="number" id="aseed" value="${s.seed}" min="1" step="1"></label>
+    <div class="field"><span class="flabel">${esc(t('an.sims'))} ${info('monteCarlo')}</span>${seg('simn', [['10000', '10,000'], ['100000', '100,000']], String(s.simN))}</div>
+    <label class="field"><span class="flabel">${esc(t('an.seed'))} ${info('seed')}</span><input class="input" type="number" id="aseed" value="${s.seed}" min="1" step="1"></label>
     <label class="field">${esc(t('an.stopRule'))}<select class="input" id="arule">${RULE_OPTS.map(r => `<option value="${r}" ${s.stopRule === r ? 'selected' : ''}>${esc(t('an.rule.' + r))}</option>`).join('')}</select></label>
     <label class="field">${esc(t('an.stopPct'))}<input class="input" type="number" id="apct" value="${s.stopPct ?? 1}" min="0.1" max="10" step="0.1"></label>
-    <label class="field">${esc(t('an.tR'))} ${info('R')}<input class="input" type="number" id="atr" value="${s.tR ?? 2}" min="0.5" max="6" step="0.5"></label>
+    <label class="field"><span class="flabel">${esc(t('an.tR'))} ${info('R')}</span><input class="input" type="number" id="atr" value="${s.tR ?? 2}" min="0.5" max="6" step="0.5"></label>
   </div></details>`;
   const draw = () => {
     const q = v.querySelector('#aq').value.trim().toLowerCase();
@@ -253,7 +256,7 @@ function runView(v, sym) {
         <div class="res" data-res>${esc(t('w.' + k))}</div><div class="meter" hidden><i></i></div></div>${icon('chevron', 'chev')}</button><div class="evidence" id="ev-${k}"></div></div></li>`).join('')}</ol></div>
     <div class="stack sticky"><div class="card"><div class="cardhead"><h3>${icon('candle')} ${esc(t('an.chartLive'))}</h3><span class="small faint" id="ctag"></span></div><div id="ch" class="chart h300"><div style="padding:16px" class="small muted">${esc(t('an.chartWait'))}</div></div>
       <div class="legend"><span><i style="background:var(--cy);opacity:.4"></i>${esc(t('glossary.or') === 'glossary.or' ? 'Opening range' : t('glossary.or'))}</span><span><i style="background:var(--text2)"></i>${esc(t('p.entry'))}</span><span><i style="background:var(--rd)"></i>${esc(t('p.stop'))}</span><span><i style="background:var(--em)"></i>${esc(t('p.target'))}</span></div></div>
-      <div class="card tight"><div class="small muted" style="margin-bottom:8px">${esc(t('an.counters'))}</div><div class="tiles">
+      <div class="card tight"><div class="small muted" style="margin-bottom:8px">${esc(t('an.counters'))}</div><div class="tiles" style="grid-template-columns:1fr 1fr">
         <div class="tile"><div class="v num" id="cb">0</div><div class="small faint">${esc(t('an.c.bars'))}</div></div><div class="tile"><div class="v num" id="cs">0</div><div class="small faint">${esc(t('an.c.sessions'))}</div></div>
         <div class="tile"><div class="v num" id="cr">0</div><div class="small faint">${esc(t('an.c.replays'))}</div></div><div class="tile"><div class="v num" id="cc">0</div><div class="small faint">${esc(t('an.c.checks'))}</div></div></div></div></div></div>
   <div id="results"></div>`;
@@ -308,7 +311,7 @@ function runView(v, sym) {
     }
     const tagCls = {done: 'em', warning: 'am', failed: 'rd', skipped: ''}[m.status] || '';
     el.className = m.status; const tag = el.querySelector('[data-tag]'); tag.className = 'tag ' + tagCls; tag.textContent = t({done: 'an.doneTag', warning: 'an.warnTag', failed: 'an.failTag', skipped: 'an.skipTag'}[m.status] || 'an.doneTag');
-    if (m.ms != null) el.querySelector('[data-ms]').textContent = ' · ' + t('an.took', {ms: m.ms < 1 ? '<1 ms' : m.ms < 1000 ? Math.round(m.ms) + ' ms' : (m.ms / 1000).toFixed(2) + ' s'});
+    if (m.ms != null) el.querySelector('[data-ms]').textContent = t('an.took', {ms: m.ms < 1 ? '<1 ms' : m.ms < 1000 ? Math.round(m.ms) + ' ms' : (m.ms / 1000).toFixed(2) + ' s'});
     el.querySelector('.meter').hidden = true;
     if (m.status === 'failed') { el.querySelector('[data-res]').innerHTML = `<span class="dn">${esc(m.error || '')}</span>`; return; }
     if (m.status === 'skipped' || !m.data) return;
@@ -376,7 +379,7 @@ function runView(v, sym) {
       requestAnimationFrame(() => {
         const bars = box.querySelectorAll('.oddsbar i'); bars[0].style.width = R.mc.tf * 100 + '%'; bars[1].style.width = R.mc.sf * 100 + '%'; bars[2].style.width = R.mc.nei * 100 + '%';
       });
-      fan = new Fan(box.querySelector('#fan'), {minutes: R.mc.minutes, ...R.mc.fan, entry: R.exit.entry, stop: R.exit.stop, target: R.exit.target, tz: R.market === 'crypto' ? 'UTC' : 'IST', labels: {entry: t('p.entry'), stop: t('p.stop'), target: t('p.target')}});
+      fan = new Fan(box.querySelector('#fan'), {minutes: R.mc.minutes, ...R.mc.fan, entry: R.exit.entry, stop: R.exit.stop, target: R.exit.target, tz: R.market === 'crypto' ? 'UTC' : 'IST', labels: {entry: t('p.entryS'), stop: t('p.stop'), target: t('p.target')}});
       histo = new Histo(box.querySelector('#histo'), R.mc.hist);
     }
     box.addEventListener('click', onResultsClick);
@@ -427,7 +430,7 @@ function runView(v, sym) {
     const c = calcWhatIf(), u = market === 'crypto' ? t('c.coins') : t('c.shares');
     const set = (k, html) => { const el = box.querySelector(`[data-w="${k}"]`); if (el) el.innerHTML = html; };
     set('stop', fmtPx(c.stop, market)); set('target', fmtPx(c.target, market));
-    set('size', c.sz.qty > 0 ? `${num(c.sz.qty, market === 'crypto' ? 6 : 0)} <span class="small muted">${esc(u)}</span>` : `<span class="small dn">${esc(t('r.qtyNone'))}</span>`);
+    set('size', c.sz.qty > 0 ? `${qtyFmt(c.sz.qty, market === 'crypto' ? 6 : 0)} <span class="small muted">${esc(u)}</span>` : `<span class="small dn">${esc(t('r.qtyNone'))}</span>`);
     set('loss', `<span class="dn">${fmtMoney(-c.lossNet, market)}</span>`); set('gain', `<span class="up">${fmtMoney(c.gainNet, market, {sign: true})}</span>`);
     set('rr', `${c.rr.toFixed(2)} <span class="small muted">(${c.rrNet != null ? c.rrNet.toFixed(2) : '–'} ${esc(t('r.evNet').split(' ').slice(-2).join(' '))})</span>`);
     set('decided', esc(t('p.decided', {k: t('lim.' + c.sz.decidedBy)})));
@@ -439,9 +442,9 @@ function runView(v, sym) {
       entry: R.entry.mode === 'triggered' && !R.entry.rebased ? `entry = close of the ${hm(R.entry.trigMin)} candle = <b>${fmtPx(R.entry.trigPx, market)}</b>` : R.entry.mode === 'waiting' ? `entry = opening-range high = <b>${fmtPx(R.entry.need, market)}</b>\n(only if a 5-minute candle closes above it)` : `entry = ${R.entry.rebased ? 'price now' : 'latest close'} = <b>${fmtPx(c.entry, market)}</b>`,
       stop: R.exit.rule === 'or_mid' && Math.abs(c.stop - R.exit.stop) < 1e-9 ? `stop = (range high + range low) ÷ 2\n     = (${fmtPx(R.chart.OR.hi, market)} + ${fmtPx(R.chart.OR.lo, market)}) ÷ 2 = <b>${fmtPx(c.stop, market)}</b>` : `stop = <b>${fmtPx(c.stop, market)}</b>  (${pct(-(1 - c.stop / c.entry) * 100)} from entry)`,
       target: `risk per unit = entry − stop = ${fmtPx(c.entry, market)} − ${fmtPx(c.stop, market)} = <b>${fmtPx(c.entry - c.stop, market)}</b>\ntarget = entry + ${c.rr.toFixed(2)} × risk = <b>${fmtPx(c.target, market)}</b>`,
-      size: c.sz.limits.map(l => `${l.key.padEnd(11)} → ${num(l.units, market === 'crypto' ? 6 : 0)}`).join('\n') + `\nsize = smallest = <b>${num(c.sz.qty, market === 'crypto' ? 6 : 0)}</b>\n(max loss: ${fmtMoney(whatif.maxLoss, market)} ÷ ${fmtPx(c.entry - c.stop, market)} per unit)`,
-      loss: `${num(c.sz.qty, market === 'crypto' ? 6 : 0)} × ${fmtPx(c.entry - c.stop, market)} = ${fmtMoney(c.sz.qty * (c.entry - c.stop), market)}\n+ round-trip costs ${fmtMoney(c.costStop, market)}\n= <b>${fmtMoney(c.lossNet, market)}</b> (more after a gap)`,
-      gain: `${num(c.sz.qty, market === 'crypto' ? 6 : 0)} × ${fmtPx(c.target - c.entry, market)} = ${fmtMoney(c.sz.qty * (c.target - c.entry), market)}\n− round-trip costs ${fmtMoney(c.costTarget, market)}\n= <b>${fmtMoney(c.gainNet, market)}</b>`,
+      size: c.sz.limits.map(l => `${l.key.padEnd(11)} → ${qtyFmt(l.units, market === 'crypto' ? 6 : 0)}`).join('\n') + `\nsize = smallest = <b>${qtyFmt(c.sz.qty, market === 'crypto' ? 6 : 0)}</b>\n(max loss: ${fmtMoney(whatif.maxLoss, market)} ÷ ${fmtPx(c.entry - c.stop, market)} per unit)`,
+      loss: `${qtyFmt(c.sz.qty, market === 'crypto' ? 6 : 0)} × ${fmtPx(c.entry - c.stop, market)} = ${fmtMoney(c.sz.qty * (c.entry - c.stop), market)}\n+ round-trip costs ${fmtMoney(c.costStop, market)}\n= <b>${fmtMoney(c.lossNet, market)}</b> (more after a gap)`,
+      gain: `${qtyFmt(c.sz.qty, market === 'crypto' ? 6 : 0)} × ${fmtPx(c.target - c.entry, market)} = ${fmtMoney(c.sz.qty * (c.target - c.entry), market)}\n− round-trip costs ${fmtMoney(c.costTarget, market)}\n= <b>${fmtMoney(c.gainNet, market)}</b>`,
       rr: `(target − entry) ÷ (entry − stop) = ${fmtPx(c.target - c.entry, market)} ÷ ${fmtPx(c.entry - c.stop, market)} = <b>${c.rr.toFixed(2)}</b>\nafter costs: ${fmtMoney(c.gainNet, market)} ÷ ${fmtMoney(c.lossNet, market)} = <b>${c.rrNet != null ? c.rrNet.toFixed(2) : '–'}</b>`
     };
     for (const k in how) { const el = box.querySelector(`[data-howbox="${k}"]`); if (el) el.innerHTML = how[k]; }
@@ -472,14 +475,14 @@ function runView(v, sym) {
     }
   }
   function reasonsBlock() {
-    const S2 = R.summary, li2 = (arr, pre) => arr.length ? arr.map(r => `<li>${esc(reasonText(pre, r))}</li>`).join('') : '<li class="faint">–</li>';
-    return `<div class="reasons"><div class="card tight accent-em"><h4 class="up">${icon('check')} ${esc(t('r.for'))}</h4><ul>${li2(S2.reasonsFor, 'rs.')}</ul></div>
-      <div class="card tight"><h4 class="warn">${icon('warn')} ${esc(t('r.against'))}</h4><ul>${li2(S2.reasonsAgainst, 'rs.')}</ul></div>
-      <div class="card tight"><h4>${icon('flag')} ${esc(t('r.inval'))}</h4><ul>${li2(S2.invalid, 'iv.')}</ul></div></div>`;
+    const S2 = R.summary, li2 = (arr, pre, none) => arr.length ? arr.map(r => `<li>${esc(reasonText(pre, r))}</li>`).join('') : `<li class="faint">${esc(t(none))}</li>`;
+    return `<div class="reasons"><div class="card tight accent-em"><h4 class="up">${icon('check')} ${esc(t('r.for'))}</h4><ul>${li2(S2.reasonsFor, 'rs.', 'r.noneFor')}</ul></div>
+      <div class="card tight"><h4 class="warn">${icon('warn')} ${esc(t('r.against'))}</h4><ul>${li2(S2.reasonsAgainst, 'rs.', 'r.noneAgainst')}</ul></div>
+      <div class="card tight"><h4>${icon('flag')} ${esc(t('r.inval'))}</h4><ul>${li2(S2.invalid, 'iv.', 'r.noneAgainst')}</ul></div></div>`;
   }
   function reasonText(pre, r) {
     const p = {...r.p};
-    for (const k of ['ev', 'r']) if (p[k] != null) p[k] = (p[k] >= 0 ? '+' : '−') + Math.abs(p[k]).toFixed(2) + 'R';
+    for (const k of ['ev', 'r']) if (p[k] != null) p[k] = fmtR(p[k]);
     if (p.at != null) p.at = hm(p.at);
     if (p.pct != null) p.pct = pct(p.pct);
     if (p.x != null) p.x = p.x.toFixed(1);
@@ -503,11 +506,11 @@ function runView(v, sym) {
     if (ck.id === 'tradesToday') { p.m = p.max; }
     if (ck.id === 'dailyLoss') { p.s = f(p.sofar); p.l = f(p.loss); p.m = f(p.max); }
     if (ck.id === 'cash') { p.c = f(p.cost); p.a = f(p.cash); }
-    if (ck.id === 'size') p.q = num(p.qty, market === 'crypto' ? 6 : 0);
+    if (ck.id === 'size') p.q = qtyFmt(p.qty, market === 'crypto' ? 6 : 0);
     return t('ck.' + ck.id, p);
   }
   function tmBlock() {
-    const mc = R.mc, H2 = R.history, v2 = mc.verdict, pc = x => (x * 100).toFixed(1) + '%', Rr = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2) + 'R';
+    const mc = R.mc, H2 = R.history, v2 = mc.verdict, pc = x => (x * 100).toFixed(1) + '%', Rr = x => fmtR(x);
     const cell = g => { const isPlan = Math.abs(g.stop - R.exit.stop) / R.exit.entry < 1e-4 && Math.abs(g.tR - R.exit.tR) < 1e-6; const c = g.evNet; const bg = c > 0 ? `rgba(20,211,154,${Math.min(.45, c * .6)})` : `rgba(251,113,133,${Math.min(.45, -c * .6)})`; return `<td class="h num" style="background:${bg};${isPlan ? 'outline:2px solid var(--cy);outline-offset:-2px' : ''}">${Rr(c)}</td>`; };
     const stops = [...new Set(mc.grid.map(g => g.label))], tRs = [...new Set(mc.grid.map(g => g.tR))];
     const rows = H2.rows;
@@ -515,7 +518,7 @@ function runView(v, sym) {
       <div class="eyebrow" style="margin-top:12px">${esc(t('r.sim', {n: num(mc.n)}))}</div>
       <div class="oddsbar" style="margin-top:10px" role="img" aria-label="${esc(t('w.tf'))} ${pc(mc.tf)}, ${esc(t('w.sf'))} ${pc(mc.sf)}, ${esc(t('w.nei'))} ${pc(mc.nei)}"><i style="background:var(--em)"></i><i style="background:var(--rd)"></i><i style="background:var(--text3)"></i></div>
       <div class="legend"><span><i style="background:var(--em)"></i>${esc(t('w.tf'))} <b>${pc(mc.tf)}</b></span><span><i style="background:var(--rd)"></i>${esc(t('w.sf'))} <b>${pc(mc.sf)}</b></span><span><i style="background:var(--text3)"></i>${esc(t('w.nei'))} <b>${pc(mc.nei)}</b></span></div>
-      <p class="small" style="margin:10px 0 0"><b>${esc(t('r.verdict'))}:</b> ${esc(t('v.' + v2.key))}${v2.share != null ? ' · ' + esc(t('v.note', {s: v2.share.toFixed(0) + '%', r: mc.tR.toFixed(1), b: v2.be.toFixed(0) + '%'})) : ''}</p>
+      <p class="small" style="margin:10px 0 0"><b>${esc(t('r.verdict'))}:</b> ${esc(t('v.' + v2.key))}${v2.share != null ? ' · ' + esc(t('v.note', {s: v2.share.toFixed(0) + '%', r: mc.tR.toFixed(1), b: v2.be.toFixed(0) + '%', bn: (v2.beNet ?? v2.be).toFixed(0) + '%'})) : ''}</p>
       <div class="grid g2" style="margin-top:14px"><div><div class="small muted">${esc(t('r.fan'))}</div><div id="fan" class="chart h260" style="margin-top:6px"></div><p class="small faint" style="margin:6px 0 0">${esc(t('r.fanNote'))}</p></div>
         <div><div class="small muted">${esc(t('r.dist'))}</div><div id="histo" class="chart h180" style="margin-top:6px"></div>
           <div class="tiles" style="margin-top:10px"><div class="tile"><div class="small muted">${esc(t('r.evGross'))} ${info('expectancy')}</div><div class="v num ${cls(mc.ev)}">${Rr(mc.ev)}</div></div><div class="tile"><div class="small muted">${esc(t('r.evNet'))}</div><div class="v num ${cls(mc.evNet)}">${Rr(mc.evNet)}</div></div>
@@ -580,16 +583,16 @@ function runView(v, sym) {
         return {line: esc(line), checked: t('e.entry.c', {a: hm(d.winA), b: hm(d.winB)}), calc: d.OR ? `range high ${f(d.OR.hi)}\nrule: first completed 5-min close > range high, ending ${hm(d.winA)}–${hm(d.winB)}\n${d.mode === 'triggered' ? `→ ${hm(d.trigMin)} close ${f(d.trigPx)} > ${f(d.OR.hi)} ✓` : d.mode === 'waiting' ? `→ not yet · price now ${f(d.observed)} (${pct(d.distPct)} below the trigger)` : '→ no close above the high in the window'}` : null};
       }
       case 'exit': return {line: esc(t('l.exit', {stop: f(d.stop), rule: t('an.rule.' + d.rule), target: f(d.target), tR: (+d.tR).toFixed(2).replace(/\.?0+$/, ''), rp: pct(d.riskPct, 2, false)})),
-        calc: `entry ${f(d.entry)}\nstop  ${f(d.stop)}  (${t('an.rule.' + d.rule)})\nrisk  = entry − stop = ${f(d.risk)} (${pct(d.riskPct, 2, false)})\ntarget = entry + ${(+d.tR).toFixed(2)} × risk = ${f(d.target)}\ntypical 5-min wiggle now ≈ ${d.typicalWiggle ? f(d.typicalWiggle) : '–'}${d.flags.length ? '\nflags: ' + d.flags.join(', ') : ''}\nout by ${hm(d.until)}`};
-      case 'history': { const a = d.all, Rr = x => x == null ? '–' : (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2) + 'R';
+        calc: `entry ${f(d.entry)}\nstop  ${f(d.stop)}  (${t('an.rule.' + d.rule)})\nrisk  = entry − stop = ${f(d.risk)} (${pct(d.riskPct, 2, false)})\ntarget = entry + ${(+d.tR).toFixed(2)} × risk = ${f(d.target)}\ntypical 5-min wiggle now ≈ ${d.typicalWiggle ? f(d.typicalWiggle) : '–'}${d.flags.length ? '\nflags: ' + d.flags.join(', ') : ''}\nout by ${hm(d.until)}${d.orUnknown ? '\n' + t('l.exit.orUnknown') : ''}`};
+      case 'history': { const a = d.all, Rr = x => fmtR(x);
         return {line: esc(t('l.hist', {f: a.fired, s: a.sessions, tg: a.t, st: a.s, n: a.n, r: Rr(a.avgRNet)})), data: `${d.rows[0]?.d || '–'} → ${d.rows[d.rows.length - 1]?.d || '–'}`,
           calc: `rule: ${d.rule.mode === 'orb' ? 'first 5-min close above the opening range' : 'enter at ' + hm(d.rule.atMin)}; stop ${d.rule.stopKind === 'pct' ? (+d.rule.stopPct).toFixed(2) + '%' : d.rule.stopKind}; target ${(+d.rule.tR).toFixed(2)}R; out by ${hm(d.rule.until)}\nfired ${a.fired} of ${a.sessions}: targets ${a.t} · stops ${a.s} · neither ${a.n}\naverage ${Rr(a.avgR)} before costs, ${Rr(a.avgRNet)} after\nolder 2/3: ${d.older.fired} fired, ${Rr(d.older.avgRNet)} · recent 1/3: ${d.recent.fired} fired, ${Rr(d.recent.avgRNet)}`}; }
-      case 'montecarlo': { if (!d.n) return {line: esc(t('l.mc.fail', {why: t('mc.' + d.reason)}))}; const pc = x => (x * 100).toFixed(1) + '%', Rr = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3) + 'R';
+      case 'montecarlo': { if (!d.n) return {line: esc(t('l.mc.fail', {why: t('mc.' + d.reason)}))}; const pc = x => (x * 100).toFixed(1) + '%', Rr = x => fmtR(x, 3);
         return {line: esc(t('l.mc', {n: num(d.n), tf: pc(d.tf), sf: pc(d.sf), ne: pc(d.nei), ev: Rr(d.evNet)})), checked: t('e.mc.c', {n: num(d.n)}), data: `${d.sessions} complete sessions · ${num(d.poolRows)} pooled 5-min moves · ${d.steps} steps per replay`,
           calc: `seed ${d.seed} · ${num(d.n)} replays (mulberry32)\ntarget first ${pc(d.tf)} · stop first ${pc(d.sf)} · neither ${pc(d.nei)}\naverage R = ${pc(d.tf)} × ${d.tR.toFixed(2)} − ${pc(d.sf)} × 1 + neither at the close\n          = ${Rr(d.ev)} before costs\ncosts ≈ ${d.costR.toFixed(3)}R per round trip → ${Rr(d.evNet)} after costs\nmedian ${Rr(d.median)} · 10th pct ${Rr(d.p10)} · 90th pct ${Rr(d.p90)}\nlook-ahead: pool ${d.lookahead.poolFrom} → ${d.lookahead.poolTo}, planned ${d.lookahead.entryDay} ${d.lookahead.ok ? '✓' : '✕'}`}; }
       case 'risk': { const u = market === 'crypto' ? t('c.coins') : t('c.shares'), passed = d.checks.filter(c => c.ok).length;
-        return {line: esc(t('l.risk', {q: num(d.qty, market === 'crypto' ? 6 : 0), u, cost: fmtMoney(d.cost, market), loss: fmtMoney(d.lossNet, market), p: passed, n: d.checks.length})),
-          calc: d.limits.map(l => `${l.key.padEnd(12)} ${num(l.units, market === 'crypto' ? 6 : 0)}`).join('\n') + `\n→ size ${num(d.qty, market === 'crypto' ? 6 : 0)} (decided by ${d.decidedBy})\ncosts: buy ${fmtMoney(d.buyCosts.total, market)} · round trip at stop ${fmtMoney(d.costStop, market)} · at target ${fmtMoney(d.costTarget, market)}\n` + d.checks.map(c => `${c.ok ? '✓' : c.hard ? '✕' : '!'} ${checkText(c)}`).join('\n')}; }
+        return {line: esc(t('l.risk', {q: qtyFmt(d.qty, market === 'crypto' ? 6 : 0), u, cost: fmtMoney(d.cost, market), loss: fmtMoney(d.lossNet, market), p: passed, n: d.checks.length})),
+          calc: d.limits.map(l => `${l.key.padEnd(12)} ${qtyFmt(l.units, market === 'crypto' ? 6 : 0)}`).join('\n') + `\n→ size ${qtyFmt(d.qty, market === 'crypto' ? 6 : 0)} (decided by ${d.decidedBy})\ncosts: buy ${fmtMoney(d.buyCosts.total, market)} · round trip at stop ${fmtMoney(d.costStop, market)} · at target ${fmtMoney(d.costTarget, market)}\n` + d.checks.map(c => `${c.ok ? '✓' : c.hard ? '✕' : '!'} ${checkText(c)}`).join('\n')}; }
       case 'summary': return {line: `<b>${esc(t('state.' + d.state))}</b>`};
     }
     return {line: ''};

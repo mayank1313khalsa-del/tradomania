@@ -72,6 +72,7 @@ add({
   'c.price': ['Price', 'भाव', 'Price'], 'c.change': ['Change', 'बदलाव', 'Change'], 'c.today': ['Today', 'आज', 'Aaj'],
   'c.shares': ['shares', 'शेयर', 'shares'], 'c.coins': ['coins', 'कॉइन', 'coins'], 'c.units': ['units', 'यूनिट', 'units'],
   'c.source': ['Source', 'स्रोत', 'Source'], 'c.updated': ['Updated', 'अपडेट', 'Updated'],
+  'c.paperTag': ['Paper money', 'पेपर मनी', 'Paper money'],
   'c.paperOnly': ['Practice money only. Real-money trading is switched off.', 'सिर्फ़ अभ्यास का पैसा। असली पैसे की ट्रेडिंग बंद है।', 'Sirf practice money. Real-money trading band hai.'],
   'c.notAdvice': ['Educational only. Not investment advice. Not a SEBI-registered adviser. Most people who day trade lose money.', 'सिर्फ़ सीखने के लिए। निवेश सलाह नहीं। SEBI-पंजीकृत सलाहकार नहीं। ज़्यादातर डे ट्रेडर पैसा गँवाते हैं।', 'Sirf seekhne ke liye. Investment advice nahi. SEBI-registered adviser nahi. Zyada tar day traders paisa gawaate hain.'],
   'c.simNotPrediction': ['A simulation is not a prediction.', 'सिमुलेशन भविष्यवाणी नहीं है।', 'Simulation prediction nahi hai.'],
