@@ -46,6 +46,21 @@ function buildUniverse() {
 export const findSym = s => D.bySym[String(s || '').toUpperCase()] || D.bySym[s] || DEMO.find(d => d.sym === String(s).toUpperCase()) || null;
 export const newestStockDay = () => (D.market?.stocks || []).reduce((a, s) => s.day > a ? s.day : a, '');
 export const engineAgeMs = () => D.engine ? Date.now() - D.engine.built_at * 1000 : Infinity;
+// What the engine has for a market. Candidates are symbols whose entry trigger fired on its last run (they went
+// through every gate, pass or fail). When there are none, which is most of the time, the symbols it is watching
+// come next, ordered by its ranking score, with their walk-forward record. Neither is a recommendation.
+export function engineIdeas(market, n = 3) {
+  const kind = market === 'crypto' ? 'crypto' : 'stock', E = D.engine;
+  const picks = (E?.picks?.[kind] || []).slice(0, n).map(p => ({...p, idea: 'candidate'}));
+  if (picks.length) return picks;
+  return (E?.leader || []).filter(x => x.kind === kind).slice(0, n).map(x => ({...x, sector: D.bySym[x.sym]?.sector || '', idea: 'watch'}));
+}
+// The market-wide evidence gate for the breakout rule: 'active' only when its out-of-sample record after costs
+// has a 90% lower bound above zero. {status, why, n, mean} or null when the engine record is missing.
+export function ruleStatus(market) {
+  const x = (D.engine?.desks?.evidence?.market || D.engine?.strategy || {})[market === 'crypto' ? 'crypto' : 'india'];
+  return x ? {status: x.status, why: x.why, n: x.net?.n ?? null, mean: x.net?.mean ?? null, lower90: x.lower90 ?? null} : null;
+}
 export function startPolling() { loadSnapshot(); setInterval(() => loadSnapshot(), 60000); }
 
 // ---------------------------------------------------------------- bars

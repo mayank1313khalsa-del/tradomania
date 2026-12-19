@@ -1,8 +1,8 @@
 // Discover: every stock, index, coin and demo instrument, with a simple detail page each.
 import {t, add, tri} from '../core/i18n.js';
-import {D, DEMO, quote, getBars, binanceDays, demoHistory, findSym} from '../core/data.js';
+import {D, DEMO, quote, getBars, binanceDays, demoHistory, findSym, ruleStatus} from '../core/data.js';
 import {settings} from '../core/store.js';
-import {esc, pct, cls, num, short, shortIntl, ago} from '../core/util.js';
+import {esc, pct, cls, num, short, shortIntl, ago, fmtR} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {seg, onSeg, info, empty, skel} from '../ui/dom.js';
 import {Candles} from '../ui/charts.js';
@@ -21,7 +21,10 @@ add({
   'disc.noChart': ['No chart data for this symbol right now.', 'अभी इस सिंबल का चार्ट डेटा नहीं है।', 'Abhi is symbol ka chart data nahi hai.'],
   'disc.facts': ['The basics', 'बुनियादी बातें', 'Basics'], 'disc.dayRange': ['Day range', 'दिन की रेंज', 'Din ki range'], 'disc.yearRange': ['52-week range', '52 हफ़्ते की रेंज', '52-week range'],
   'disc.trend': ['Trend checks up', 'ऊपर वाले ट्रेंड चेक', 'Trend checks up'], 'disc.ret': ['Returns', 'रिटर्न', 'Returns'], 'disc.vol': ['Volume today', 'आज का वॉल्यूम', 'Aaj ka volume'],
-  'disc.engine': ['What the engine noticed', 'इंजन ने क्या देखा', 'Engine ne kya dekha'], 'disc.news': ['Recent headlines', 'हाल की सुर्खियाँ', 'Recent headlines'],
+  'disc.engine': ['What the engine noticed', 'इंजन ने क्या देखा', 'Engine ne kya dekha'], 'disc.record': ['The engine\'s record for this symbol', 'इस सिंबल पर इंजन का रिकॉर्ड', 'Is symbol pe engine ka record'],
+  'disc.recordTxt': ['{n} past breakouts tested walk-forward, after costs: target first {t}, stop first {s}, neither {e}; average {r} a trade. Now: {now}.', '{n} पुराने ब्रेकआउट वॉक-फ़ॉरवर्ड, लागत के बाद: टारगेट पहले {t}, स्टॉप पहले {s}, कोई नहीं {e}; औसत {r} प्रति ट्रेड। अभी: {now}।', '{n} purane breakouts walk-forward, costs ke baad: target pehle {t}, stop pehle {s}, koi nahi {e}; average {r} per trade. Abhi: {now}.'],
+  'disc.recordFew': ['Fewer than 30 trades: treat this as a diary, not as proof.', '30 से कम ट्रेड: इसे डायरी मानें, सबूत नहीं।', '30 se kam trades: ise diary maano, proof nahi.'],
+  'disc.recordRule': ['Market-wide, the rule is {s}: {why}', 'पूरे बाज़ार में नियम {s} है: {why}', 'Poore market mein rule {s} hai: {why}'], 'disc.news': ['Recent headlines', 'हाल की सुर्खियाँ', 'Recent headlines'],
   'disc.newsNote': ['Collected by the engine from Google News and Yahoo. Tone is a simple keyword count, not a judgement.', 'इंजन ने Google News और Yahoo से जुटाईं। टोन सिर्फ़ शब्दों की गिनती है, फ़ैसला नहीं।', 'Engine ne Google News aur Yahoo se collect ki. Tone sirf keyword count hai, judgement nahi.'],
   'disc.fictional': ['Fictional instrument. Its prices are generated in your browser for practice and are not real market data.', 'काल्पनिक इंस्ट्रूमेंट। इसके भाव अभ्यास के लिए आपके ब्राउज़र में बनते हैं, असली बाज़ार डेटा नहीं।', 'Fictional instrument. Iske prices practice ke liye aapke browser mein bante hain, real market data nahi.'],
   'disc.trendTxt': ['{n} of 3: price above its 20-, 50- and 200-day averages', '3 में से {n}: भाव अपने 20, 50 और 200-दिन औसत से ऊपर', '3 mein se {n}: price apne 20, 50 aur 200-day average se upar'],
@@ -59,6 +62,7 @@ function detail(v, sym) {
   const row = findSym(sym);
   if (!row) { v.innerHTML = `<a class="linkbtn" href="#/discover">${icon('left')}${esc(t('disc.back'))}</a>${empty(esc(t('disc.notFound', {s: sym})))}`; return; }
   const m = marketOf(row), q = quote(sym), an = (D.engine?.analyst || []).find(a => a.sym === sym), pick = [...(D.engine?.picks?.stock || []), ...(D.engine?.picks?.crypto || [])].find(p => p.sym === sym);
+  const lead = (D.engine?.leader || []).find(x => x.sym === sym), rs = ruleStatus(m), pc0 = x => x == null ? '–' : Math.round(x * 100) + '%';
   const news = (D.engine?.desks?.news?.items || []).filter(n => n.sym === sym).concat(pick?.news || []).filter((n, i, a) => a.findIndex(x => x.title === n.title) === i).slice(0, 6);
   const base = q?.open24 || row.prev, c = base && q?.price ? (q.price / base - 1) * 100 : row.chg;
   const ql = quoteLabel(sym);
@@ -70,6 +74,9 @@ function detail(v, sym) {
   <div class="cols wide-left"><div class="stack">
     <div class="card"><div class="cardhead"><h3>${icon('candle')} <span id="ct">${esc(t(row.kind === 'demo' ? 'disc.chartD' : m === 'crypto' ? 'disc.chartC' : 'disc.chart'))}</span></h3></div><div id="ch" class="chart h300">${skel(300)}</div></div>
     ${pick ? `<div class="card accent-vi"><div class="cardhead"><h3>${icon('engine')} ${esc(t('disc.engine'))}</h3><span class="tag vi">${esc(t('home.scoreTag', {s: Math.round(pick.score)}))}</span></div><ul style="margin:0;padding-left:18px" class="small">${pick.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><p class="small faint" style="margin:8px 0 0">${esc(t('score.note'))} ${info('score')}</p></div>` : ''}
+    ${!pick && lead && lead.oos?.n ? `<div class="card"><div class="cardhead"><h3>${icon('history')} ${esc(t('disc.record'))}</h3><span class="tag vi">${esc(t('home.scoreTag', {s: Math.round(lead.score)}))}</span></div>
+      <p class="small" style="margin:0">${esc(t('disc.recordTxt', {n: lead.oos.n, t: pc0(lead.oos.tf), s: pc0(lead.oos.sf), e: pc0(lead.oos.nei), r: fmtR(lead.oos.mean), now: lead.state_text || '–'}))}</p>
+      ${lead.oos.n < 30 ? `<p class="small faint" style="margin:6px 0 0">${esc(t('disc.recordFew'))}</p>` : ''}${rs ? `<p class="small muted" style="margin:6px 0 0">${esc(t('disc.recordRule', {s: rs.status, why: rs.why || ''}))}</p>` : ''}</div>` : ''}
   </div><div class="stack">
     ${an || row.high ? `<div class="card"><div class="cardhead"><h3>${icon('data')} ${esc(t('disc.facts'))}</h3></div><dl class="kv">
       ${row.high ? `<dt>${esc(t('disc.dayRange'))}</dt><dd>${fmtLevel(row.low, row)} – ${fmtLevel(row.high, row)}</dd>` : ''}

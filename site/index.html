@@ -23,8 +23,20 @@
 </head>
 <body>
 <div style="display:grid;place-items:center;min-height:100dvh;color:#a7b3c7;font:15px Inter,system-ui,sans-serif">
-  <div style="text-align:center"><div style="width:44px;height:44px;margin:0 auto 14px;border-radius:13px;background:linear-gradient(135deg,#22d3ee,#a78bfa)"></div>Loading Tradomania…</div>
+  <div style="text-align:center;max-width:420px;padding:0 20px"><div style="width:44px;height:44px;margin:0 auto 14px;border-radius:13px;background:linear-gradient(135deg,#22d3ee,#a78bfa)"></div><div id="boot" role="status">Loading Tradomania…</div></div>
 </div>
+<script>
+  // If the app has not started 15 seconds after loading, or a script failed, say so instead of loading forever.
+  (function () {
+    function stuck() {
+      if (document.querySelector('.app')) return;
+      var el = document.getElementById('boot'); if (!el) return;
+      el.innerHTML = 'Tradomania did not start. Check your connection and reload. If the site was just updated, your browser may still hold part of the old version: reload once more in a minute.<br><button type="button" onclick="location.reload()" style="margin-top:14px;padding:10px 18px;border-radius:10px;border:0;background:#22d3ee;color:#04131a;font:600 15px Inter,system-ui,sans-serif;cursor:pointer">Reload</button>';
+    }
+    addEventListener('error', function () { setTimeout(stuck, 2000); });
+    addEventListener('load', function () { setTimeout(stuck, 15000); });
+  })();
+</script>
 <noscript><p style="padding:24px;color:#e9eef7;background:#060a14;font-family:system-ui">Tradomania needs JavaScript. The classic one-page desk is at <a href="legacy/" style="color:#22d3ee">legacy/</a>.</p></noscript>
 <script type="module" src="js/main.js"></script>
 </body>

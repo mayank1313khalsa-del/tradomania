@@ -21,7 +21,7 @@ add({
   'ic.f.provider': ['Source', 'स्रोत', 'Source'], 'ic.f.when': ['When', 'कब', 'Kab'], 'ic.f.calc': ['How it is calculated', 'कैसे गणना होती है', 'Calculation kaise hoti hai'], 'ic.f.took': ['Time taken', 'लगा समय', 'Laga time'],
   'ic.f.result': ['Result on this run', 'इस रन का नतीजा', 'Is run ka result'], 'ic.f.verdict': ['Pass or fail', 'पास या फ़ेल', 'Pass ya fail'], 'ic.f.unc': ['How sure it can be', 'यह कितना निश्चित हो सकता है', 'Ye kitna sure ho sakta hai'],
   'ic.v.ok': ['Passed', 'पास', 'Pass'], 'ic.v.block': ['Stopped candidates', 'उम्मीदवार रोके', 'Candidates roke'], 'ic.v.idle': ['Nothing reached this stage', 'इस चरण तक कुछ नहीं पहुँचा', 'Is stage tak kuch nahi pahuncha'], 'ic.v.info': ['Information only', 'केवल जानकारी', 'Sirf jaankari'], 'ic.v.warn': ['Passed with warnings', 'चेतावनी के साथ पास', 'Warnings ke saath pass'],
-  'ic.notTimed': ['not timed separately (part of the trigger step)', 'अलग से नहीं मापा (ट्रिगर चरण का हिस्सा)', 'alag se measure nahi (trigger step ka hissa)'], 'ic.at': ['{t} IST, {s} s into the run', '{t} IST, रन के {s} सेकंड बाद', '{t} IST, run ke {s} second baad'],
+  'ic.notTimed': ['not timed separately (part of the trigger step)', 'अलग से नहीं मापा (ट्रिगर चरण का हिस्सा)', 'alag se measure nahi (trigger step ka hissa)'], 'ic.at': ['{t}, {s} s into the run', '{t}, रन के {s} सेकंड बाद', '{t}, run ke {s} second baad'],
   'ic.analyse': ['Analyse one stock or coin yourself', 'ख़ुद एक शेयर या कॉइन का विश्लेषण करें', 'Khud ek stock ya coin ka analysis karo'], 'ic.analyseTxt': ['Runs eleven steps in your browser on live or recent prices and shows each one as it really happens.', 'आपके ब्राउज़र में ताज़ा भावों पर ग्यारह कदम चलाता है और हर कदम जैसा असल में होता है वैसा दिखाता है।', 'Aapke browser mein fresh prices pe gyarah steps chalata hai aur har step jaisa asal mein hota hai waisa dikhata hai.'],
   'ic.log': ['Run log', 'रन लॉग', 'Run log'], 'ic.logNote': ['The lines the engine wrote during that run, with their recorded times.', 'उस रन में इंजन की लिखी पंक्तियाँ, उनके दर्ज समय के साथ।', 'Us run mein engine ki likhi lines, unke recorded time ke saath.'],
   'ic.ev': ['Rule evidence by market', 'बाज़ार अनुसार नियम का सबूत', 'Market ke hisaab se rule ka evidence'], 'ic.ev.regime': ['By market regime', 'बाज़ार हालत अनुसार', 'Market regime ke hisaab se'],
@@ -212,8 +212,8 @@ export function render(v) {
     const kv = (k, val) => val == null || val === '' ? '' : `<dt>${esc(t('ic.f.' + k))}</dt><dd>${val}</dd>`;
     sheet(sheetHead(`${STAGES.indexOf(st) + 1}. ${T(id, 'title')}`, esc(t('ic.v.' + f.verdict))) + `
       <div class="banner info" style="margin-bottom:12px">${icon('bulb')}<div><b>${esc(t('ic.f.plain'))}:</b> ${esc(T(id, 'plain'))}</div></div>
-      <dl class="kv">${kv('what', esc(T(id, 'what')))}${kv('why', esc(T(id, 'why')))}${kv('inputs', esc(f.inputs))}${kv('provider', esc(T(id, 'provider')))}
-      ${kv('when', esc(at != null ? t('ic.at', {t: E.built_ist, s: at.toFixed(1)}) : E.built_ist + ' IST'))}${kv('calc', esc(T(id, 'calc')))}
+      <dl class="kv text">${kv('what', esc(T(id, 'what')))}${kv('why', esc(T(id, 'why')))}${kv('inputs', esc(f.inputs))}${kv('provider', esc(T(id, 'provider')))}
+      ${kv('when', esc(at != null ? t('ic.at', {t: E.built_ist, s: at.toFixed(1)}) : E.built_ist))}${kv('calc', esc(T(id, 'calc')))}
       ${kv('took', esc(f.seconds != null ? (f.seconds < 0.1 ? '< 0.1 s' : f.seconds.toFixed(1) + ' s') : t('ic.notTimed')))}${kv('result', `<b>${esc(f.result)}</b>`)}
       ${kv('verdict', `<span class="tag ${f.verdict === 'ok' ? 'em' : f.verdict === 'block' ? 'rd' : f.verdict === 'warn' ? 'am' : 'cy'}">${esc(t('ic.v.' + f.verdict))}</span>`)}${kv('unc', esc(T(id, 'unc')))}</dl>`, {wide: true});
   }

@@ -3,7 +3,7 @@
 // Guided pace pauses the worker between steps so a beginner can read; it never fakes progress.
 import {t, add, tri, getLang} from '../core/i18n.js';
 import {settings, setSettings, store, on} from '../core/store.js';
-import {D, quote, findSym, newestStockDay} from '../core/data.js';
+import {D, quote, findSym, newestStockDay, engineIdeas} from '../core/data.js';
 import {statusFor, fmtIST, fmtUTC, dayKeyIST} from '../core/clock.js';
 import {esc, num, pct, money, round, hm, ago, download, cls, dp, clamp, fmtR, qtyFmt} from '../core/util.js';
 import {icon} from '../ui/icons.js';
@@ -23,7 +23,7 @@ add({
   'an.how': ['The eleven steps', 'ग्यारह कदम', 'Gyarah steps'],
   'an.honest': ['Nothing is staged: a step lights up when the work really starts and shows how long it really took. Guided pace only adds a short pause between steps so you can read.', 'कुछ भी दिखावटी नहीं: कदम तभी चमकता है जब काम सच में शुरू होता है, और बताता है कि असल में कितना समय लगा। गाइडेड गति बस पढ़ने के लिए कदमों के बीच छोटा ठहराव जोड़ती है।', 'Kuch bhi fake nahi: step tabhi chamakta hai jab kaam sach mein shuru hota hai, aur batata hai asal mein kitna time laga. Guided pace bas padhne ke liye steps ke beech chhota pause jodta hai.'],
   'an.choose': ['Choose what to analyse', 'विश्लेषण के लिए चुनें', 'Analyse karne ke liye chuno'],
-  'an.ideas': ['From the engine\'s last run', 'इंजन के पिछले रन से', 'Engine ke last run se'],
+  'an.ideas': ['From the engine\'s last run', 'इंजन के पिछले रन से', 'Engine ke last run se'], 'an.watch': ['watching', 'निगरानी', 'watching'],
   'an.settings': ['Analysis settings', 'विश्लेषण सेटिंग्स', 'Analysis settings'],
   'an.pace': ['Pace', 'गति', 'Pace'], 'an.guided': ['Guided', 'गाइडेड', 'Guided'], 'an.full': ['Full speed', 'पूरी गति', 'Full speed'],
   'an.sims': ['Simulated sessions', 'सिमुलेटेड सत्र', 'Simulated sessions'], 'an.seed': ['Random seed', 'रैंडम सीड', 'Random seed'],
@@ -213,14 +213,14 @@ export function render(v, [symArg]) {
 // ---------------------------------------------------------------- picker
 function picker(v) {
   const s = settings();
-  const picks = [...(D.engine?.picks?.stock || []).slice(0, 5), ...(D.engine?.picks?.crypto || []).slice(0, 3)];
+  const picks = [...engineIdeas('india', 5), ...engineIdeas('crypto', 3)];   // fresh candidates, else what the engine is watching
   v.innerHTML = `<div class="pagehead"><div><div class="eyebrow vi">${esc(t('nav.analysis'))}</div><h1>${esc(t('an.title'))}</h1><p>${esc(t('an.sub'))}</p></div></div>
   <div class="card accent-vi"><div class="cardhead"><h3>${icon('ai')} ${esc(t('an.how'))}</h3></div>
     <ol class="grid g4" style="list-style:none;margin:0;padding:0;gap:10px">${STEPS.map((k, i) => `<li style="display:flex;align-items:center;gap:10px;min-width:0"><span class="node" style="position:static;width:36px;height:36px;flex:none">${icon(STEP_ICON[k])}</span><span class="small"><b>${i + 1}.</b> ${esc(t('s.' + k))}</span></li>`).join('')}</ol>
     <p class="small muted" style="margin:12px 0 0">${esc(t('an.honest'))}</p></div>
   <div class="grid g2 section" style="margin-top:16px">
     <div class="card"><h3>${esc(t('an.choose'))}</h3><div class="inputwrap" style="margin:10px 0">${icon('search')}<input class="input" id="aq" placeholder="${esc(t('pick.ph'))}" autocomplete="off"></div><ul class="list" id="al" style="max-height:420px;overflow:auto"></ul></div>
-    <div class="card"><h3>${esc(t('an.ideas'))}</h3><p class="small faint">${esc(t('score.note'))} ${info('score')}</p><ul class="list" id="ap">${picks.map(p => `<li class="btnrow" data-sym="${esc(p.sym)}" tabindex="0" role="button">${symBadge(p)}<div class="grow"><b class="ellipsis" style="display:block">${esc(p.name)}</b><span class="small faint">${esc(p.sym)}</span></div><span class="tag vi">${Math.round(p.score)}/100</span></li>`).join('') || `<li>${empty(esc(t('home.noData')))}</li>`}</ul></div>
+    <div class="card"><h3>${esc(t('an.ideas'))}</h3><p class="small faint">${esc(t('score.note'))} ${info('score')}</p><ul class="list" id="ap">${picks.map(p => `<li class="btnrow" data-sym="${esc(p.sym)}" tabindex="0" role="button">${symBadge(p)}<div class="grow"><b class="ellipsis" style="display:block">${esc(p.name)}</b><span class="small faint">${esc(p.sym)}${p.idea === 'watch' ? ' · ' + esc(t('an.watch')) : ''}${p.state_text ? ' · ' + esc(p.state_text) : ''}</span></div><span class="tag vi">${Math.round(p.score)}/100</span></li>`).join('') || `<li>${empty(esc(t('home.noData')))}</li>`}</ul></div>
   </div>
   <details class="more section"><summary>${icon('settings')} ${esc(t('an.settings'))}</summary><div class="grid g2">
     <div class="field">${esc(t('an.pace'))}${seg('pace', [['paced', t('an.guided')], ['full', t('an.full')]], s.analysisPace)}</div>

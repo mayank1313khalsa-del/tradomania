@@ -74,6 +74,8 @@ jobs:
           git add -A
           git -c user.name="tradomania-engine" -c user.email="actions@users.noreply.github.com" commit -qm "Engine state $(date -u +%FT%TZ)"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" state
+      - name: Stamp this release's script URLs, so browsers never mix cached files from two releases
+        run: python3 scripts/stamp_site.py site "${GITHUB_SHA::12}"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

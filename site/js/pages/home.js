@@ -1,9 +1,9 @@
 // Home: where the market is today, your practice wallet, and one clear next step.
 import {t, add, tri} from '../core/i18n.js';
-import {settings, setSettings, on} from '../core/store.js';
-import {D, quote, newestStockDay, engineAgeMs, feed} from '../core/data.js';
+import {settings, setSettings, on, store} from '../core/store.js';
+import {D, quote, newestStockDay, engineAgeMs, feed, engineIdeas, ruleStatus} from '../core/data.js';
 import {nseStatus, fmtIST, fmtDateIST, istParts} from '../core/clock.js';
-import {esc, pct, cls, ago, money, num} from '../core/util.js';
+import {esc, pct, cls, ago, money, num, fmtR} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {animateNumbers, seg, onSeg, info, empty} from '../ui/dom.js';
 import {gaugeSVG, ringSVG, fillRings, sparkSVG} from '../ui/charts.js';
@@ -11,6 +11,7 @@ import {symRow, onRowClick, bindLive, fmtMoney, quoteLabel, quoteDot} from '../u
 import {account, marksFor, dayKey, MARKETS} from '../core/paperctl.js';
 import * as P from '../core/paper.js';
 import {LESSONS, learnState} from '../content/lessons.js';
+import {summary as apSummary} from '../core/autopilot.js';
 
 add({
   'home.cta': ['Begin a market analysis', 'बाज़ार का विश्लेषण शुरू करें', 'Market analysis shuru karo'],
@@ -30,12 +31,31 @@ add({
   'home.seeAnalysis': ['See how it was checked', 'देखें कैसे जाँचा गया', 'Dekho kaise check hua'],
   'home.learn': ['Continue learning', 'सीखना जारी रखें', 'Seekhna jaari rakho'],
   'home.learnDone': ['{d} of {n} lessons done', '{n} में से {d} पाठ पूरे', '{n} mein se {d} lessons done'],
-  'home.engine': ['The engine room', 'इंजन रूम', 'Engine room'],
-  'home.engine.s': ['Last run {when}: {n} symbols, {r} simulated sessions, {c} risk checks.', 'पिछला रन {when}: {n} सिंबल, {r} सिमुलेटेड सत्र, {c} जोखिम जाँच।', 'Last run {when}: {n} symbols, {r} simulated sessions, {c} risk checks.'],
+  'home.engine': ['Intelligence Centre', 'इंटेलिजेंस सेंटर', 'Intelligence Centre'],
+  'home.engine.s': ['Last run {when}: {n} symbols checked, {q} quarantined, {c} candidates, {k} paper trades. See every stage and why.', 'पिछला रन {when}: {n} सिंबल जाँचे, {q} अलग किए, {c} उम्मीदवार, {k} पेपर ट्रेड। हर चरण और कारण देखें।', 'Last run {when}: {n} symbols check hue, {q} quarantine, {c} candidates, {k} paper trades. Har stage aur reason dekho.'],
+  'home.alerts': ['Latest alerts', 'ताज़ा अलर्ट', 'Latest alerts'],
+  'home.opps': ['Opportunities', 'अवसर', 'Opportunities'],
+  'home.opps.cand': ['Symbols whose breakout fired on the engine\'s last run, and whether they passed every check.', 'जिनका ब्रेकआउट इंजन के पिछले रन में हुआ, और क्या वे हर जाँच में पास हुए।', 'Jinka breakout engine ke last run mein hua, aur kya wo har check mein pass hue.'],
+  'home.opps.none': ['No opportunity right now. Nothing broke out on the engine\'s last run, and that is normal: most of the time the right move is to wait.', 'अभी कोई अवसर नहीं। इंजन के पिछले रन में कुछ भी ब्रेकआउट नहीं हुआ, और यह सामान्य है: ज़्यादातर समय सही कदम इंतज़ार है।', 'Abhi koi opportunity nahi. Engine ke last run mein kuch bhi breakout nahi hua, aur ye normal hai: zyada tar time sahi kadam wait karna hai.'],
+  'home.opps.suspended': ['The breakout rule is also suspended for {m}: over {n} tested trades it averaged {r} a trade after costs, so nothing here can be traded automatically until that changes.', '{m} के लिए ब्रेकआउट नियम भी निलंबित है: {n} जाँचे ट्रेडों में लागत के बाद औसत {r} प्रति ट्रेड रहा, इसलिए जब तक यह न बदले, यहाँ कुछ भी अपने-आप ट्रेड नहीं होगा।', '{m} ke liye breakout rule bhi suspended hai: {n} test hue trades mein costs ke baad average {r} per trade raha, isliye jab tak ye na badle, yahan kuch bhi automatically trade nahi hoga.'],
+  'home.watch': ['Being watched', 'निगरानी में', 'Nazar mein'], 'home.watch.s': ['Ordered by the engine\'s ranking score. Each one\'s past record is short, so a good number is often luck.', 'इंजन के रैंकिंग स्कोर के क्रम में। हर एक का पिछला रिकॉर्ड छोटा है, इसलिए अच्छा अंक अक्सर संयोग होता है।', 'Engine ke ranking score ke order mein. Har ek ka pichhla record chhota hai, isliye achha number aksar luck hota hai.'],
+  'home.watchLine': ['{n} past breakouts, tested walk-forward: target first {t}, stop first {s}, average {r} a trade after costs.', '{n} पुराने ब्रेकआउट, वॉक-फ़ॉरवर्ड जाँचे: टारगेट पहले {t}, स्टॉप पहले {s}, लागत के बाद औसत {r} प्रति ट्रेड।', '{n} purane breakouts, walk-forward test: target pehle {t}, stop pehle {s}, costs ke baad average {r} per trade.'],
+  'home.passed': ['Passed every check', 'हर जाँच पास', 'Har check pass'], 'home.failed': ['Stopped at: {g}', 'यहाँ रुका: {g}', 'Yahan ruka: {g}'],
+  'home.ap': ['AutoPilot', 'ऑटोपायलट', 'AutoPilot'], 'home.ap.none': ['Not set up. It can follow the engine\'s approved plans in a separate practice book, under strict limits, and only on paper.', 'सेट नहीं है। यह इंजन की मंज़ूर योजनाओं को अलग अभ्यास बुक में, सख़्त सीमाओं के साथ और केवल पेपर पर, अपना सकता है।', 'Set nahi hai. Ye engine ke approved plans ko alag practice book mein, strict limits ke saath aur sirf paper pe, follow kar sakta hai.'],
+  'home.ap.off': ['Off', 'बंद', 'Off'], 'home.ap.running': ['Running', 'चल रहा है', 'Chal raha hai'], 'home.ap.paused': ['Paused', 'रुका हुआ', 'Paused'], 'home.ap.stopped': ['Stopped', 'बंद किया', 'Stopped'], 'home.ap.emergency': ['Emergency stop', 'आपात रोक', 'Emergency stop'],
+  'home.ap.review': ['asks you before each trade', 'हर ट्रेड से पहले पूछता है', 'har trade se pehle poochhta hai'], 'home.ap.auto': ['places approved trades itself', 'मंज़ूर ट्रेड ख़ुद लगाता है', 'approved trades khud lagata hai'],
+  'home.ap.line': ['{o} open · {c} closed · net after costs {n}', '{o} खुले · {c} बंद · लागत के बाद शुद्ध {n}', '{o} open · {c} closed · costs ke baad net {n}'], 'home.ap.pending': ['{n} proposals wait for your answer', '{n} प्रस्ताव आपके जवाब की राह देख रहे हैं', '{n} proposals aapke jawab ka wait kar rahe hain'],
+  'home.ap.tab': ['Works only while a Tradomania tab is open.', 'केवल Tradomania टैब खुला रहने पर काम करता है।', 'Sirf Tradomania tab khula rehne pe kaam karta hai.'], 'home.ap.open': ['Open AutoPilot', 'ऑटोपायलट खोलें', 'AutoPilot kholo'],
+  'home.next': ['Your next step', 'आपका अगला कदम', 'Aapka agla kadam'],
+  'home.next.lesson': ['Start with the first lesson: {t}', 'पहले पाठ से शुरू करें: {t}', 'Pehle lesson se shuru karo: {t}'], 'home.next.lesson.s': ['Five minutes, no money involved. It explains everything this site shows.', 'पाँच मिनट, कोई पैसा नहीं। यह साइट पर दिखी हर चीज़ समझाता है।', 'Paanch minute, koi paisa nahi. Ye site pe dikhi har cheez samjhata hai.'],
+  'home.next.trade': ['Place your first practice trade', 'अपना पहला अभ्यास ट्रेड लगाएँ', 'Apna pehla practice trade lagao'], 'home.next.trade.s': ['Virtual money only. Set a stop before you buy and watch what costs do to a small move.', 'केवल वर्चुअल पैसा। ख़रीदने से पहले स्टॉप लगाएँ और देखें कि लागत छोटी चाल पर क्या असर डालती है।', 'Sirf virtual paisa. Kharidne se pehle stop lagao aur dekho costs chhoti chaal pe kya asar daalti hain.'],
+  'home.next.review': ['Answer {n} AutoPilot proposals', '{n} ऑटोपायलट प्रस्तावों का जवाब दें', '{n} AutoPilot proposals ka jawab do'], 'home.next.review.s': ['Each one expires in 10 minutes if you do nothing.', 'कुछ न करने पर हर एक 10 मिनट में समाप्त होता है।', 'Kuch na karne pe har ek 10 minute mein expire hota hai.'],
+  'home.next.lab': ['See why the engine is staying out', 'देखें इंजन बाहर क्यों है', 'Dekho engine bahar kyun hai'], 'home.next.lab.s': ['Every strategy it tested lost money or was inconclusive after costs. The Strategy Lab shows the numbers.', 'इसकी जाँची हर रणनीति लागत के बाद घाटे में या अनिर्णीत रही। स्ट्रैटेजी लैब अंक दिखाती है।', 'Iski test ki har strategy costs ke baad loss mein ya inconclusive rahi. Strategy Lab numbers dikhati hai.'],
+  'home.next.learn': ['Continue: {t}', 'जारी रखें: {t}', 'Jaari rakho: {t}'], 'home.next.learn.s': ['{d} of {n} lessons done.', '{n} में से {d} पाठ पूरे।', '{n} mein se {d} lessons done.'],
   'home.nextOpen': ['Opens {when}', '{when} खुलेगा', '{when} khulega'],
   'home.closesIn': ['Closes 3:30 PM IST', '3:30 PM IST पर बंद', '3:30 PM IST pe band'],
   'home.dataStale': ['Prices may be old: the last update was {ago}.', 'भाव पुराने हो सकते हैं: पिछला अपडेट {ago} हुआ।', 'Prices purane ho sakte hain: last update {ago} hua.'],
-  'home.ideaLine': ['In {n} replays the stop came first {sf}% of the time and the target {tf}%. The target is {tR}× as far as the stop, so the average was {ev} times the risk, before costs.', '{n} रीप्ले में स्टॉप {sf}% बार पहले आया और टारगेट {tf}% बार। टारगेट स्टॉप से {tR} गुना दूर है, इसलिए औसत जोखिम का {ev} गुना रहा, लागत से पहले।', '{n} replays mein stop {sf}% baar pehle aaya aur target {tf}% baar. Target stop se {tR} guna door hai, isliye average risk ka {ev} guna raha, costs se pehle.'],
+  'home.ideaLine': ['In {n} replays the stop came first {sf}% of the time and the target {tf}%. The target is {tR}× as far as the stop, so the average was {ev} times the risk, after costs.', '{n} रीप्ले में स्टॉप {sf}% बार पहले आया और टारगेट {tf}% बार। टारगेट स्टॉप से {tR} गुना दूर है, इसलिए औसत जोखिम का {ev} गुना रहा, लागत के बाद।', '{n} replays mein stop {sf}% baar pehle aaya aur target {tf}% baar. Target stop se {tR} guna door hai, isliye average risk ka {ev} guna raha, costs ke baad.'],
   'home.scoreTag': ['Score {s}/100 · ranking only', 'स्कोर {s}/100 · सिर्फ़ रैंकिंग', 'Score {s}/100 · sirf ranking'],
   'home.plannedFor': ['Planned for the next session', 'अगले सत्र के लिए योजना', 'Next session ke liye plan'],
   'home.plannedNow': ['Planned from the latest bars', 'ताज़ा बार से योजना', 'Latest bars se plan'],
@@ -62,11 +82,11 @@ export function render(v) {
       <div class="row" style="margin-top:4px"><a class="btn ai" href="#/analysis" style="min-height:52px;font-size:16px">${icon('ai')}${esc(t('home.cta'))}</a></div>
       <p class="small muted" style="margin:0">${esc(t('home.cta.s'))}</p>
     </section>
-    <div class="grid g2 section" style="margin-top:16px">${walletCard(market)}${overviewCard(market)}</div>
-    <div class="grid g2" style="margin-top:16px">${moodCard(market)}${learnCard()}</div>
-    <section class="section"><div class="row between"><div><h2>${esc(t('home.ideas'))}</h2><p class="small muted" style="margin:4px 0 0">${esc(t('home.ideas.s'))}</p></div></div>
-      <div class="grid g3" style="margin-top:12px">${ideas(market)}</div></section>
-    <section class="section">${engineCard()}</section>
+    <section class="section" style="margin-top:16px">${nextCard(market)}</section>
+    <div class="grid g2" style="margin-top:16px">${walletCard(market)}${pilotCard()}</div>
+    ${opportunities(market)}
+    <div class="grid g2 section">${overviewCard(market)}${moodCard(market)}</div>
+    <div class="grid g2" style="margin-top:16px">${learnCard()}${engineCard()}</div>
     <p class="footnote">${esc(t('c.notAdvice'))} ${esc(t('data.delayedNote'))}</p>`;
     animateNumbers(v); fillRings(v);
     onRowClick(v, sym => location.hash = '#/discover/' + encodeURIComponent(sym));
@@ -78,6 +98,7 @@ export function render(v) {
   const redraw = () => draw();
   addEventListener('t2:data', redraw);
   offs.push(on('paper:changed', () => { const el = v.querySelector('#wallet'); if (el) { el.outerHTML = walletCard(market); animateNumbers(v); } }));
+  offs.push(on('autopilot', () => { const el = v.querySelector('#pilot'); if (el) el.outerHTML = pilotCard(); const nx = v.querySelector('#next'); if (nx) nx.outerHTML = nextCard(market); }));
   return () => { clearInterval(tick); removeEventListener('t2:data', redraw); offs.forEach(f => f()); };
 }
 
@@ -128,14 +149,51 @@ function learnCard() {
       <div class="grow"><div class="lesson"><div class="ico">${next.icon}</div><div><b>${esc(tri(next.title))}</b><div class="small muted">${esc(tri(next.blurb))}</div></div></div></div></div>
     <p class="small faint" style="margin:10px 0 0">${esc(t('home.learnDone', {d: done, n: LESSONS.length}))}</p></a>`;
 }
-function ideas(market) {
-  const picks = (D.engine?.picks?.[market === 'india' ? 'stock' : 'crypto'] || []).slice(0, 3);
-  if (!picks.length) return `<div class="card">${empty(esc(t('home.noData')))}</div>`;
-  return picks.map(p => `<a class="card link" href="#/analysis/${encodeURIComponent(p.sym)}" style="text-decoration:none;color:inherit">
-    <div class="row" style="gap:10px">${symRowBadge(p)}<div class="grow"><b class="ellipsis" style="display:block">${esc(p.name)}</b><span class="small faint">${esc(p.sym)} · ${esc(p.sector || '')}</span></div></div>
-    <div class="row" style="margin-top:12px;gap:8px"><span class="tag vi">${esc(t('home.scoreTag', {s: Math.round(p.score)}))}</span>${info('score')}<span class="tag">${esc(t(p.plan?.mode === 'next' ? 'home.plannedFor' : 'home.plannedNow'))}</span></div>
-    <p class="small muted" style="margin:10px 0 0">${esc(ideaLine(p))}</p>
-    <span class="linkbtn" style="margin-top:8px">${esc(t('home.seeAnalysis'))} ${icon('right')}</span></a>`).join('');
+const GATE = {data: 'data checks', trigger: 'entry trigger', variant: 'stop and target choice', plan: 'trade plan', chase: 'price ran away', size: 'position size', friction: 'costs', sim: 'Time Machine', symbol: 'symbol record', market: 'market rule evidence', news: 'news check'};
+function opportunities(market) {
+  const list = engineIdeas(market, 3), rs = ruleStatus(market), cand = list[0]?.idea === 'candidate';
+  if (!D.engine) return `<section class="section"><h2>${esc(t('home.opps'))}</h2><div class="card" style="margin-top:12px">${empty(esc(t('home.noData')), 'wifi')}</div></section>`;
+  const sus = rs && rs.status !== 'active' ? `<p class="small" style="margin:6px 0 0">${esc(t('home.opps.suspended', {m: market === 'india' ? 'NSE' : 'crypto', n: num(rs.n), r: fmtR(rs.mean)}))} <a class="linkbtn" href="#/lab">${esc(t('nav.lab'))} ${icon('right')}</a></p>` : '';
+  const card = p => {
+    const failed = (p.gates || []).find(g => !g.ok), taken = p.decision?.taken;
+    return `<a class="card link" href="#/analysis/${encodeURIComponent(p.sym)}" style="text-decoration:none;color:inherit">
+    <div class="row" style="gap:10px">${symRowBadge(p)}<div class="grow"><b class="ellipsis" style="display:block">${esc(p.name)}</b><span class="small faint">${esc(p.sym)}${p.sector ? ' · ' + esc(p.sector) : ''}</span></div></div>
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><span class="tag vi">${esc(t('home.scoreTag', {s: Math.round(p.score)}))}</span>${info('score')}${p.idea === 'candidate' ? `<span class="tag ${taken || !failed ? 'em' : 'rd'}">${esc(taken || !failed ? t('home.passed') : t('home.failed', {g: GATE[failed.code] || failed.code}))}</span>` : p.state_text ? `<span class="tag">${esc(p.state_text)}</span>` : ''}</div>
+    <p class="small muted" style="margin:10px 0 0">${esc(p.idea === 'candidate' ? ideaLine(p) : watchLine(p))}</p>
+    <span class="linkbtn" style="margin-top:8px">${esc(t('home.seeAnalysis'))} ${icon('right')}</span></a>`;
+  };
+  return `<section class="section"><div><h2>${esc(t('home.opps'))}</h2>
+      ${cand ? `<p class="small muted" style="margin:4px 0 0">${esc(t('home.opps.cand'))}</p>` : `<div class="banner info" style="margin-top:10px">${icon('info')}<div>${esc(t('home.opps.none'))}${sus}</div></div><h3 style="margin-top:16px">${esc(t('home.watch'))}</h3><p class="small muted" style="margin:4px 0 0">${esc(t('home.watch.s'))}</p>`}
+      ${cand && sus ? sus : ''}</div>
+    <div class="grid g3" style="margin-top:12px">${list.length ? list.map(card).join('') : `<div class="card">${empty(esc(t('home.noData')))}</div>`}</div></section>`;
+}
+function pilotState() { const p = store.get('autopilot', null); return p && p.v === 1 && p.books ? p : null; }
+function pilotCard() {
+  const p = pilotState();
+  if (!p) return `<a class="card link" id="pilot" href="#/autopilot" style="text-decoration:none;color:inherit"><div class="cardhead"><h3>${icon('pilot')} ${esc(t('home.ap'))}</h3><span class="tag">${esc(t('home.ap.off'))}</span></div>
+    <p class="small muted" style="margin:0">${esc(t('home.ap.none'))}</p><div class="row" style="margin-top:14px"><span class="btn sm ghost">${icon('pilot')}${esc(t('home.ap.open'))}</span></div></a>`;
+  const S = apSummary(p, b => P.marks(b, s => quote(s))), pend = (p.proposals || []).filter(x => x.status === 'pending').length;
+  const tone = p.status === 'running' ? 'em' : p.status === 'emergency' ? 'rd' : p.status === 'paused' ? 'am' : '';
+  return `<a class="card link" id="pilot" href="#/autopilot" style="text-decoration:none;color:inherit"><div class="cardhead"><h3>${icon('pilot')} ${esc(t('home.ap'))}</h3><span class="tag ${tone}">${esc(t('home.ap.' + p.status))}</span></div>
+    ${p.status === 'running' ? `<p class="small" style="margin:0 0 8px">${esc(t('home.ap.' + p.mode))}</p>` : ''}
+    ${['india', 'crypto'].map(m => `<div class="row between small"><span class="muted">${esc(t('market.' + m))}</span><span class="num">${esc(t('home.ap.line', {o: S[m].open, c: S[m].closed, n: fmtMoney(S[m].net, m, {sign: true})}))}</span></div>`).join('')}
+    ${pend ? `<div class="banner warn small" style="margin-top:10px">${icon('bell')}<div>${esc(t('home.ap.pending', {n: pend}))}</div></div>` : ''}
+    <p class="small faint" style="margin:10px 0 0">${esc(t('home.ap.tab'))}</p></a>`;
+}
+function nextCard(market) {
+  const st = learnState(), done = LESSONS.filter(l => st.done[l.id]).length, next = LESSONS.find(l => !st.done[l.id]);
+  const acc = account(market), traded = acc && (acc.trades.length || Object.keys(acc.positions).length || acc.orders.length);
+  const p = pilotState(), pend = p ? (p.proposals || []).filter(x => x.status === 'pending').length : 0;
+  const rs = ruleStatus(market);
+  let href, ic, title, sub;
+  if (pend) { href = '#/autopilot'; ic = 'pilot'; title = t('home.next.review', {n: pend}); sub = t('home.next.review.s'); }
+  else if (!done) { href = '#/learn/' + LESSONS[0].id; ic = 'learn'; title = t('home.next.lesson', {t: tri(LESSONS[0].title)}); sub = t('home.next.lesson.s'); }
+  else if (!traded) { href = '#/trade/' + market; ic = 'trade'; title = t('home.next.trade'); sub = t('home.next.trade.s'); }
+  else if (next) { href = '#/learn/' + next.id; ic = 'learn'; title = t('home.next.learn', {t: tri(next.title)}); sub = t('home.next.learn.s', {d: done, n: LESSONS.length}); }
+  else if (rs && rs.status !== 'active') { href = '#/lab'; ic = 'lab'; title = t('home.next.lab'); sub = t('home.next.lab.s'); }
+  else { href = '#/intelligence'; ic = 'network'; title = t('home.engine'); sub = t('home.ideas.s'); }
+  return `<a class="card link accent-em" id="next" href="${href}" style="text-decoration:none;color:inherit"><div class="eyebrow em">${esc(t('home.next'))}</div>
+    <div class="row between" style="margin-top:6px;gap:12px"><div class="row" style="gap:12px;flex-wrap:nowrap">${icon(ic)}<div><b style="font-size:17px">${esc(title)}</b><div class="small muted">${esc(sub)}</div></div></div>${icon('right')}</div></a>`;
 }
 // One plain sentence from the engine's replay numbers. The engine's own wording ("leans toward the
 // target") confuses beginners when the stop came first more often, so it is spelled out here.
@@ -145,10 +203,17 @@ function ideaLine(p) {
   const r = x => Math.round(x * 100);
   return t('home.ideaLine', {n: num(p.tm.replays), sf: r(b.sf), tf: r(b.tf), tR: b.tR, ev: (b.ev >= 0 ? '+' : '−') + Math.abs(b.ev).toFixed(2)});
 }
+const pc0 = x => x == null ? '–' : Math.round(x * 100) + '%';
+function watchLine(x) {
+  const o = x.oos || {};
+  return t('home.watchLine', {n: o.n ?? x.hist?.fired ?? 0, t: pc0(o.tf ?? x.tf), s: pc0(o.sf ?? x.sf), r: fmtR(o.mean ?? x.ev)});
+}
 const symRowBadge = p => `<div class="sym ${p.kind === 'crypto' ? 'c' : 's'}" aria-hidden="true">${esc(p.sym.slice(0, 4))}</div>`;
 function engineCard() {
   const e = D.engine; if (!e) return '';
-  return `<a class="card link" href="#/engine" style="text-decoration:none;color:inherit"><div class="cardhead"><h3>${icon('engine')} ${esc(t('home.engine'))}</h3><span class="tag vi">${esc(e.built_ist || '')}</span></div>
-    <p class="muted" style="margin:0">${esc(t('home.engine.s', {when: ago(engineAgeMs(), t), n: e.stats?.symbols ?? '–', r: num(e.stats?.replays), c: num(e.stats?.checks)}))}</p></a>`;
+  const picks = [...(e.picks?.stock || []), ...(e.picks?.crypto || [])], taken = picks.filter(p => p.decision?.taken).length;
+  return `<a class="card link" href="#/intelligence" style="text-decoration:none;color:inherit"><div class="cardhead"><h3>${icon('network')} ${esc(t('home.engine'))}</h3><span class="tag vi">${esc(e.built_ist || '')}</span></div>
+    <p class="muted" style="margin:0">${esc(t('home.engine.s', {when: ago(engineAgeMs(), t), n: e.stats?.symbols ?? '–', q: e.stats?.quarantined ?? 0, c: picks.length, k: taken}))}</p>
+    ${(e.alerts || []).length ? `<p class="small faint" style="margin:8px 0 0">${icon('bell')} ${esc(t('home.alerts'))}: ${esc(e.alerts.slice(0, 2).map(a => a.text).join(' · '))}</p>` : ''}</a>`;
 }
 void MARKETS; void money;

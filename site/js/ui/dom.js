@@ -37,6 +37,8 @@ export function sheet(html, {wide = false, onClose, label = ''} = {}) {
   requestAnimationFrame(() => (el.querySelector('[autofocus]') || el.querySelector('button,input,select,a,[tabindex]'))?.focus({preventScroll: true}));
   return api;
 }
+// Leaving a page closes its sheets, so a detail panel never sits over the next page.
+export function closeSheets() { for (const s of [...sheetStack]) s.close(); }
 function trap(e, root) {
   const f = $$('button:not([disabled]),input:not([disabled]),select,textarea,a[href],[tabindex]:not([tabindex="-1"])', root).filter(x => x.offsetParent !== null);
   if (!f.length) return;
