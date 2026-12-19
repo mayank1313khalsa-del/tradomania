@@ -56,7 +56,6 @@ add({
   'home.closesIn': ['Closes 3:30 PM IST', '3:30 PM IST पर बंद', '3:30 PM IST pe band'],
   'home.dataStale': ['Prices may be old: the last update was {ago}.', 'भाव पुराने हो सकते हैं: पिछला अपडेट {ago} हुआ।', 'Prices purane ho sakte hain: last update {ago} hua.'],
   'home.ideaLine': ['In {n} replays the stop came first {sf}% of the time and the target {tf}%. The target is {tR}× as far as the stop, so the average was {ev} times the risk, after costs.', '{n} रीप्ले में स्टॉप {sf}% बार पहले आया और टारगेट {tf}% बार। टारगेट स्टॉप से {tR} गुना दूर है, इसलिए औसत जोखिम का {ev} गुना रहा, लागत के बाद।', '{n} replays mein stop {sf}% baar pehle aaya aur target {tf}% baar. Target stop se {tR} guna door hai, isliye average risk ka {ev} guna raha, costs ke baad.'],
-  'home.scoreTag': ['Score {s}/100 · ranking only', 'स्कोर {s}/100 · सिर्फ़ रैंकिंग', 'Score {s}/100 · sirf ranking'],
   'home.plannedFor': ['Planned for the next session', 'अगले सत्र के लिए योजना', 'Next session ke liye plan'],
   'home.plannedNow': ['Planned from the latest bars', 'ताज़ा बार से योजना', 'Latest bars se plan'],
   'home.sessionNote': ['NSE is closed. Practice orders placed now wait for the next session.', 'NSE बंद है। अभी दिए गए अभ्यास ऑर्डर अगले सत्र का इंतज़ार करेंगे।', 'NSE band hai. Abhi diye practice orders next session ka wait karenge.'],
@@ -193,7 +192,7 @@ function nextCard(market) {
   else if (rs && rs.status !== 'active') { href = '#/lab'; ic = 'lab'; title = t('home.next.lab'); sub = t('home.next.lab.s'); }
   else { href = '#/intelligence'; ic = 'network'; title = t('home.engine'); sub = t('home.ideas.s'); }
   return `<a class="card link accent-em" id="next" href="${href}" style="text-decoration:none;color:inherit"><div class="eyebrow em">${esc(t('home.next'))}</div>
-    <div class="row between" style="margin-top:6px;gap:12px"><div class="row" style="gap:12px;flex-wrap:nowrap">${icon(ic)}<div><b style="font-size:17px">${esc(title)}</b><div class="small muted">${esc(sub)}</div></div></div>${icon('right')}</div></a>`;
+    <div class="row between" style="margin-top:6px;gap:12px;flex-wrap:nowrap"><div class="row" style="gap:12px;flex-wrap:nowrap;min-width:0">${icon(ic)}<div style="min-width:0"><b style="font-size:17px">${esc(title)}</b><div class="small muted">${esc(sub)}</div></div></div>${icon('right')}</div></a>`;
 }
 // One plain sentence from the engine's replay numbers. The engine's own wording ("leans toward the
 // target") confuses beginners when the stop came first more often, so it is spelled out here.

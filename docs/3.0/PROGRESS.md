@@ -43,13 +43,16 @@ outside), **experimental** (built, kept apart from the live engine until it has 
       (site/js/core/autopilot.js, site/js/pages/autopilot.js; runs only while a tab is open)
 - [x] Independent portfolio risk engine with veto (site/js/core/risk.js, 24 hard checks, no off switch)
 - [x] Post-trade reports and a drift check that pauses AutoPilot
-- [ ] Backend status shown honestly (System Health page, phase F); Supabase stays owner-setup
+- [x] Backend status shown honestly (System Health page, phase F); Supabase stays owner-setup
 
 ## Phase F: design, Intelligence Centre, beginner flow
 
-- [ ] Design tokens and themes
-- [ ] Eight sections, More menu on phones, System Health / Trust Centre
-- [ ] Intelligence Centre network with real steps; Hairline figure
+- [x] Design tokens and themes (2.0's tokens already carry the brief's palette: navy, graphite,
+      emerald, cyan, violet, amber, red; in 3.0 every text colour was raised to WCAG AA, 4.5:1,
+      on all four surfaces of both themes: the faint grey in both, and emerald, cyan, red and
+      amber in the light theme had been between 3.1 and 4.7)
+- [x] Eight sections, More menu on phones, System Health / Trust Centre
+- [x] Intelligence Centre network with real steps; Hairline figure (docs/3.0/PLUGINS.md)
 - [ ] Beginner answers on every analysis
 
 ## Phase G: Unslop and Hallmark reviews
@@ -81,3 +84,8 @@ outside), **experimental** (built, kept apart from the live engine until it has 
   cases and 750,293 checks pass. Browser check: setup, start, emergency stop with an acknowledged
   clear, and an automatic practice order (local wiring test, then deleted) placed with its stop
   and target, loss at the stop after costs 4.9997 of a 5 USDT limit.
+- 19 Dec 2026: phase F pages landed. New menu (More on phones), Intelligence Centre with fifteen
+  stages from the engine's record, Strategy Lab, System Health and Trust page, Home rebuilt for 3.0
+  data (an honest "no opportunity right now" when nothing passes), Hairline figure. Release URLs
+  are now stamped per deploy, and a boot watchdog offers a reload instead of a stuck loading
+  screen. Checked in the browser on desktop and at 375 px.

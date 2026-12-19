@@ -1,10 +1,11 @@
-/* Tradomania 2.0 design system. Mobile first. No build step.
+/* Tradomania design system (2.0; contrast raised in 3.0). Mobile first. No build step.
    Palette: midnight navy, graphite surfaces, emerald = positive, cyan = analysis,
-   violet = automated/AI accents, restrained red = genuine risk only. */
+   violet = automated/AI accents, restrained red = genuine risk only.
+   Every text colour passes WCAG AA (4.5:1) on the four surfaces of its theme. */
 :root{
   --bg:#060a14;--bg2:#0a1020;--surface:#111827;--surface2:#161e2f;--surface3:#1d2740;
   --glass:rgba(17,24,39,.72);--line:rgba(148,163,184,.13);--line2:rgba(148,163,184,.22);
-  --text:#e9eef7;--text2:#a7b3c7;--text3:#6f7d95;
+  --text:#e9eef7;--text2:#a7b3c7;--text3:#8592aa;
   --em:#14d39a;--em-ink:#04261b;--em-soft:rgba(20,211,154,.12);
   --cy:#22d3ee;--cy-soft:rgba(34,211,238,.12);
   --vi:#a78bfa;--vi-soft:rgba(167,139,250,.13);
@@ -23,12 +24,12 @@
 [data-theme=light]{
   --bg:#f4f6fb;--bg2:#eef1f8;--surface:#ffffff;--surface2:#f6f8fc;--surface3:#eaeef6;
   --glass:rgba(255,255,255,.78);--line:rgba(15,23,42,.09);--line2:rgba(15,23,42,.16);
-  --text:#0b1220;--text2:#46546b;--text3:#7a879c;
-  --em:#059669;--em-ink:#ffffff;--em-soft:rgba(5,150,105,.1);
-  --cy:#0891b2;--cy-soft:rgba(8,145,178,.1);
+  --text:#0b1220;--text2:#46546b;--text3:#5c6a81;
+  --em:#047857;--em-ink:#ffffff;--em-soft:rgba(5,150,105,.1);
+  --cy:#0e7490;--cy-soft:rgba(8,145,178,.1);
   --vi:#7c3aed;--vi-soft:rgba(124,58,237,.09);
-  --rd:#e11d48;--rd-strong:#be123c;--rd-soft:rgba(225,29,72,.08);
-  --am:#b45309;--am-soft:rgba(217,119,6,.11);
+  --rd:#c8183f;--rd-strong:#be123c;--rd-soft:rgba(225,29,72,.08);
+  --am:#a14a0a;--am-soft:rgba(217,119,6,.11);
   --shadow:0 10px 30px -14px rgba(15,23,42,.25);
   color-scheme:light;
 }
@@ -175,9 +176,9 @@ a.card{display:block;text-decoration:none;color:inherit}
 .btn:active{transform:scale(.98)}
 .btn svg{width:18px;height:18px}
 .btn.primary{background:linear-gradient(135deg,#19e0a5,#13b8d6);border-color:transparent;color:#03201a;box-shadow:0 10px 24px -10px rgba(20,211,154,.7)}
-[data-theme=light] .btn.primary{background:linear-gradient(135deg,#059669,#0891b2);color:#fff}
+[data-theme=light] .btn.primary{background:linear-gradient(135deg,#047857,#0e7490);color:#fff}
 .btn.primary:hover{box-shadow:0 12px 28px -8px rgba(20,211,154,.8)}
-.btn.ai{background:linear-gradient(135deg,#8b5cf6,#22d3ee);border-color:transparent;color:#fff;box-shadow:0 10px 24px -10px rgba(139,92,246,.7)}
+.btn.ai{background:linear-gradient(135deg,#7c3aed,#0e7490);border-color:transparent;color:#fff;box-shadow:0 10px 24px -10px rgba(124,58,237,.6)}
 .btn.danger{background:var(--rd-soft);border-color:rgba(251,113,133,.4);color:var(--rd)}
 .btn.ghost{background:transparent}
 .btn.sm{min-height:36px;padding:0 12px;font-size:13.5px;border-radius:11px}
@@ -452,3 +453,14 @@ pre.code{font:12.5px/1.6 var(--mono);background:var(--bg2);border:1px solid var(
 .net .or{align-self:center;font-size:12px;font-weight:600;color:var(--text3);flex:none}
 .net .down{display:flex;justify-content:center;color:var(--text3)}.net .down svg{width:18px;height:18px}
 @media (max-width:640px){.net .arrow{display:none}.net .nd{flex-basis:100%}}
+
+/* 3.0: a long button label wraps on a narrow phone instead of running off its card */
+.btn{max-width:100%}
+@media (max-width:520px){.btn{white-space:normal;text-align:center;line-height:1.25;padding-top:8px;padding-bottom:8px}.btn svg{flex:none}}
+/* The Intelligence Centre's signature drawing (Hairline, site/vendor/hairline, MIT): decoration only, never data.
+   The kernel's five colours come from the site's own tokens, so it follows the light and dark themes. */
+.sigcard{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:20px;align-items:center}
+.sigfig{position:relative;--hairline-plate:var(--surface);--hairline-hi:var(--cy);--hairline-edge:var(--text3);--hairline-mid:var(--line2);--hairline-lo:var(--line2)}
+.sigfig:empty{aspect-ratio:5/4}
+.figread{position:absolute;left:4px;top:2px;font-family:var(--mono);font-size:11.5px;color:var(--text2);pointer-events:none}
+@media (max-width:640px){.sigcard{grid-template-columns:1fr;gap:10px}.sigfig{width:100%;max-width:260px;margin:0 auto}}

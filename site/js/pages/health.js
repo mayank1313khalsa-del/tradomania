@@ -30,8 +30,8 @@ add({
   'hl.t2': ['No real money can move: there is no broker connection and every trade is simulated.', 'असली पैसा नहीं हिल सकता: कोई ब्रोकर कनेक्शन नहीं और हर ट्रेड सिम्युलेटेड है।', 'Real paisa nahi hil sakta: koi broker connection nahi aur har trade simulated hai.'],
   'hl.t3': ['No testimonials, user numbers, certifications or awards are shown, because there are none to show.', 'कोई प्रशंसापत्र, उपयोगकर्ता संख्या, प्रमाणपत्र या पुरस्कार नहीं दिखाए जाते, क्योंकि दिखाने को कोई नहीं।', 'Koi testimonials, user numbers, certificates ya awards nahi dikhaye jaate, kyunki dikhane ko koi nahi.'],
   'hl.t4': ['Losses are shown as plainly as gains, including every rejected strategy in the Lab.', 'नुकसान फ़ायदे जितने ही साफ़ दिखाए जाते हैं, लैब की हर रद्द रणनीति सहित।', 'Loss bhi profit jitne hi saaf dikhaye jaate hain, Lab ki har reject strategy ke saath.'],
-  'hl.t5': ['The code, every engine run and the prediction ledger are public on GitHub, so anyone can check them.', 'कोड, हर इंजन रन और भविष्यवाणी बही GitHub पर सार्वजनिक हैं, ताकि कोई भी जाँच सके।', 'Code, har engine run aur prediction ledger GitHub pe public hain, taaki koi bhi check kar sake.'],
-  'hl.t6': ['What you do here stays in this browser unless you sign in to cloud accounts. There are no ads and no trackers.', 'यहाँ आप जो करते हैं वह इसी ब्राउज़र में रहता है, जब तक आप क्लाउड खाते में साइन इन न करें। कोई विज्ञापन या ट्रैकर नहीं।', 'Yahan aap jo karte ho wo isi browser mein rehta hai, jab tak aap cloud account mein sign in na karo. Koi ads ya trackers nahi.'],
+  'hl.t5': ['The code, the engine\'s results and the prediction ledger are kept in the public GitHub repository, so anyone can check them.', 'कोड, इंजन के नतीजे और भविष्यवाणी बही सार्वजनिक GitHub रिपॉज़िटरी में रखे हैं, ताकि कोई भी जाँच सके।', 'Code, engine ke results aur prediction ledger public GitHub repository mein rakhe hain, taaki koi bhi check kar sake.'],
+  'hl.t6': ['What you do here stays in this browser unless you sign in to cloud accounts. There are no ads and no analytics. Your browser loads fonts from Google Fonts and crypto prices from Binance directly.', 'यहाँ आप जो करते हैं वह इसी ब्राउज़र में रहता है, जब तक आप क्लाउड खाते में साइन इन न करें। कोई विज्ञापन या एनालिटिक्स नहीं। आपका ब्राउज़र फ़ॉन्ट Google Fonts से और क्रिप्टो भाव सीधे Binance से लेता है।', 'Yahan aap jo karte ho wo isi browser mein rehta hai, jab tak aap cloud account mein sign in na karo. Koi ads ya analytics nahi. Aapka browser fonts Google Fonts se aur crypto prices seedhe Binance se leta hai.'],
   'hl.repo': ['Open the repository', 'रिपॉज़िटरी खोलें', 'Repository kholo'], 'hl.ledger': ['Prediction ledger', 'भविष्यवाणी बही', 'Prediction ledger'],
   'hl.ledgerTxt': ['{n} lines · hash chain {ok} · head {h}', '{n} पंक्तियाँ · हैश चेन {ok} · हेड {h}', '{n} lines · hash chain {ok} · head {h}'], 'hl.intact': ['intact', 'सही', 'intact'], 'hl.broken': ['BROKEN', 'टूटी', 'BROKEN'],
   'hl.versions': ['Versions', 'संस्करण', 'Versions'], 'hl.none': ['Not available', 'उपलब्ध नहीं', 'Available nahi']
@@ -39,10 +39,10 @@ add({
 
 const FEATURES = [
   ['Calculation spec (costs, fills, expected value) shared by the engine and this site', 'tested'],
-  ['Data checks and quarantine', 'verified'],
+  ['Data checks and quarantine', 'verified', 'qc'],
   ['Walk-forward evidence gate after costs', 'tested'],
   ['Time Machine block replays, priced after costs', 'tested'],
-  ['Prediction ledger with a hash chain', 'verified'],
+  ['Prediction ledger with a hash chain', 'verified', 'ledger'],
   ['Independent risk engine and AutoPilot practice book', 'tested'],
   ['AutoPilot running in the background', 'browser'],
   ['Cloud accounts (Supabase)', 'cloud'],
@@ -60,7 +60,8 @@ export function render(v) {
     const E = D.engine, age = E ? Date.now() - E.built_at * 1000 : null, st = nseStatus(new Date(), newestStockDay() || null);
     const live = feed.state === 'live' || feed.state === 'rest', runs = (H?.runs || []).slice(-12).reverse();
     const chainOk = L ? L.chain_ok !== false : E?.ledger?.chain_ok !== false;
-    const feat = FEATURES.map(([txt, s]) => [txt, s === 'verified' ? (s === 'verified' && txt.includes('ledger') && !chainOk ? 'tested' : 'verified') : s === 'cloud' ? (cloud ? 'tested' : 'config') : s]);
+    const lines = L?.lines ?? E?.ledger?.lines ?? 0, qcRan = !!E?.desks?.data?.qc;
+    const feat = FEATURES.map(([txt, s, k]) => [txt, s === 'verified' ? ((k === 'ledger' ? chainOk && lines > 0 : qcRan) ? 'verified' : 'tested') : s === 'cloud' ? (cloud ? 'tested' : 'config') : s]);
     v.innerHTML = `<div class="pagehead"><div><div class="eyebrow cy">${icon('pulse')} ${esc(t('nav.health'))}</div><h1>${esc(t('hl.title'))}</h1><p>${esc(t('hl.sub'))}</p></div></div>
       <div class="card section"><h3>${icon('clock')} ${esc(t('hl.fresh'))}</h3><div class="tiles">
         <div class="tile"><div class="small muted">${esc(t('hl.engine'))}</div><div class="v">${age != null ? esc(ago(age, t)) : esc(t('hl.none'))}</div><div class="small faint">${esc(E?.built_ist || '')}</div></div>

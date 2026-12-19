@@ -9,8 +9,17 @@ import {esc, num, pct, cls, ago, dp, fmtR} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {empty, toast, sheet, sheetHead, reduced} from '../ui/dom.js';
 import {sparkSVG} from '../ui/charts.js';
+import {mountFigure} from '../ui/figure.js';
 
 add({
+  'ic.fig.h': ['How an idea becomes a paper trade', 'एक आइडिया पेपर ट्रेड कैसे बनता है', 'Ek idea paper trade kaise banta hai'],
+  'ic.fig.txt': ['Every symbol starts on the bottom plate, and each plate lets fewer through than the one below: the data checks, the market context, the cost and risk gates, then the decision. The top plate is what happened afterwards, wins and losses alike.',
+    'हर सिंबल सबसे नीचे की प्लेट से शुरू होता है, और हर प्लेट अपने नीचे वाली से कम को आगे जाने देती है: डेटा की जाँच, बाज़ार का माहौल, लागत और जोखिम के गेट, फिर फ़ैसला। सबसे ऊपर की प्लेट बताती है कि बाद में क्या हुआ, जीत और हार दोनों।',
+    'Har symbol sabse neeche wali plate se shuru hota hai, aur har plate apne neeche wali se kam ko aage jaane deti hai: data ki jaanch, market ka mahaul, cost aur risk ke gate, phir faisla. Sabse upar wali plate batati hai ki baad mein kya hua, jeet aur haar dono.'],
+  'ic.fig.note': ['A drawing, not data: the real stages and their results are just below.', 'यह एक चित्र है, डेटा नहीं: असली चरण और उनके नतीजे ठीक नीचे हैं।', 'Yeh ek drawing hai, data nahin: asli stages aur unke nateeje theek neeche hain.'],
+  'ic.fig.rest': ['Point at or tap a plate', 'किसी प्लेट पर पॉइंट या टैप करें', 'Kisi plate par point ya tap karo'],
+  'ic.fig.label': ['Drawing: five stacked plates, each with fewer holes than the one below, from the data at the bottom to the outcome at the top.', 'चित्र: एक के ऊपर एक पाँच प्लेटें, हर प्लेट में नीचे वाली से कम छेद, सबसे नीचे डेटा से सबसे ऊपर नतीजे तक।', 'Drawing: ek ke upar ek paanch plates, har plate mein neeche wali se kam chhed, sabse neeche data se sabse upar nateeje tak.'],
+  'ic.fig.gates': ['Gates', 'गेट', 'Gates'],
   'ic.title': ['Intelligence Centre', 'इंटेलिजेंस सेंटर', 'Intelligence Centre'],
   'ic.sub': ['How the engine reached its decisions on its last run, stage by stage. Select any stage to see what it did, with which data, how long it took and how sure it can be.', 'इंजन अपने पिछले रन में फ़ैसलों तक कैसे पहुँचा, चरण-दर-चरण। कोई भी चरण चुनें: उसने क्या किया, किस डेटा से, कितना समय लगा और वह कितना निश्चित हो सकता है।', 'Engine apne last run mein decisions tak kaise pahuncha, stage by stage. Koi bhi stage chuno: usne kya kiya, kis data se, kitna time laga aur wo kitna sure ho sakta hai.'],
   'ic.replay': ['Record of the run at {t}', '{t} के रन का रिकॉर्ड', '{t} ke run ka record'], 'ic.age': ['{a} · took {s} s', '{a} · {s} सेकंड लगे', '{a} · {s} second lage'],
@@ -149,6 +158,7 @@ const STAGE_TEXT = {
     unc: L3('With few resolved forecasts the scores swing a lot.', 'कम हल भविष्यवाणियों पर स्कोर बहुत बदलते हैं।', 'Kam resolved forecasts pe scores bahut badalte hain.')}
 };
 const T = (k, f) => tri(STAGE_TEXT[k][f]);
+const ISSUE = {missing_values: 'empty price fields', missing_slots: 'missing 5-minute slots', shock_kept: 'price shocks kept and flagged', daily_mismatch: 'daily closes that disagree between sources', split_before_window: 'splits before the window'};
 const SETUP = {orb: 'Opening-range breakout', breakout_20d: '20-day breakout', bull_flag: 'Bull flag', reclaim_ma20: 'Reclaimed 20-day average', oversold: 'Oversold', oversold_bounce: 'Oversold bounce'};
 
 /** What each stage did on this run, from the record only: {result, verdict, seconds, inputs, n}. */
@@ -167,7 +177,7 @@ export function stageFacts(E, L) {
   return {
     data: {result: `${num(s.symbols)} symbols · ${num(s.bars)} completed 5-minute bars · ${num(s.daily_bars)} daily bars${fails ? ` · ${fails} downloads failed` : ''}${(prov.fallback || []).length ? ` · backup provider for ${prov.fallback.join(', ')}` : ''}`,
       verdict: !s.symbols ? 'block' : fails || (prov.fallback || []).length ? 'warn' : 'ok', seconds: d.data?.seconds, n: s.symbols, inputs: 'Universe list (scripts/universe.json)'},
-    qc: {result: `${num(qc.ok)} clean · ${num(qc.warn)} with warnings · ${(qc.quarantine || []).length} quarantined${Object.keys(iss).length ? ' · ' + Object.entries(iss).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${num(v)}`).join(', ') : ''}`,
+    qc: {result: `${num(qc.ok)} clean · ${num(qc.warn)} with warnings · ${(qc.quarantine || []).length} quarantined${Object.keys(iss).length ? ' · ' + Object.entries(iss).filter(([, v]) => v).map(([k, v]) => `${num(v)} ${ISSUE[k] || k.replace(/_/g, ' ')}`).join(', ') : ''}`,
       verdict: (qc.quarantine || []).length ? 'block' : qc.warn ? 'warn' : 'ok', n: (qc.ok || 0) + (qc.warn || 0), inputs: `${num(s.symbols)} downloaded series`},
     regimes: {result: Object.entries(reg).map(([m, r]) => `${m === 'india' ? 'NSE' : 'Crypto'}: trend ${r.trend}, volatility ${r.vol} (ATR ${r.atr_pct}%${r.vix != null ? `, India VIX ${r.vix}` : ''})`).join(' · ') || '–',
       verdict: 'info', seconds: d.regimes?.seconds, n: Object.keys(reg).length, inputs: 'Daily bars of the Nifty 50 and of Bitcoin, plus India VIX'},
@@ -191,7 +201,7 @@ export function stageFacts(E, L) {
 }
 
 export function render(v) {
-  let L = null, lbKind = 'all', anSort = store.get('ansort', 'trend'), anDir = -1;
+  let L = null, lbKind = 'all', anSort = store.get('ansort', 'trend'), anDir = -1, fig = null, figHost = null, figSeq = 0;
   const fp = (x, crypto) => x == null ? '–' : (crypto ? '' : '₹') + Number(x).toLocaleString('en-IN', {minimumFractionDigits: Math.min(dp(x), 2), maximumFractionDigits: dp(x)}) + (crypto ? ' USDT' : '');
   fetch(dataUrl('ledger.json') + '?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => { L = j; draw(); }).catch(() => {});
   function logAt(desk) { const l = (D.engine.log || []).find(x => x.desk === desk); return l && typeof l.t === 'number' ? l.t : null; }
@@ -217,6 +227,15 @@ export function render(v) {
       ${kv('took', esc(f.seconds != null ? (f.seconds < 0.1 ? '< 0.1 s' : f.seconds.toFixed(1) + ' s') : t('ic.notTimed')))}${kv('result', `<b>${esc(f.result)}</b>`)}
       ${kv('verdict', `<span class="tag ${f.verdict === 'ok' ? 'em' : f.verdict === 'block' ? 'rd' : f.verdict === 'warn' ? 'am' : 'cy'}">${esc(t('ic.v.' + f.verdict))}</span>`)}${kv('unc', esc(T(id, 'unc')))}</dl>`, {wide: true});
   }
+  // The signature drawing (ui/figure.js): started once, and carried across redraws so it never restarts.
+  const PLATE = {data: 'ic.lane.in', context: 'ctx', gates: 'ic.fig.gates', decision: 'ic.lane.out', outcome: 'ic.lane.learn'};
+  function figure() {
+    const slot = v.querySelector('#sigfig'); if (!slot) return;
+    if (figHost) { slot.replaceWith(figHost); return; }
+    const my = ++figSeq;
+    mountFigure(slot, 'sieve', {label: t('ic.fig.label'), say: k => k === 'rest' ? t('ic.fig.rest') : PLATE[k] === 'ctx' ? t('ic.lane.ctx').replace(/\s*\(.*$/, '') : PLATE[k] ? t(PLATE[k]) : k})
+      .then(h => { if (!h) return; if (my !== figSeq || !slot.isConnected) { h.destroy(); return; } fig = h; figHost = slot; });
+  }
   function draw() {
     const E = D.engine, M = D.market;
     if (!E) { v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('ic.title'))}</h1></div></div><div class="card">${empty(esc(t('ic.noData')), 'wifi')}</div>`; return; }
@@ -224,6 +243,7 @@ export function render(v) {
     v.innerHTML = `<div class="pagehead"><div><div class="eyebrow cy">${icon('network')} ${esc(t('nav.intelligence'))}</div><h1>${esc(t('ic.title'))}</h1><p>${esc(t('ic.sub'))}</p></div>
         <div class="right"><span class="runbadge replay">${esc(t('ic.replay', {t: E.built_ist}))}</span><div class="small faint" style="margin-top:4px">${esc(t('ic.age', {a: ago(Date.now() - E.built_at * 1000, t), s: (E.seconds ?? d.data?.seconds ?? 0).toFixed ? (E.seconds ?? 0).toFixed(0) : E.seconds}))}</div></div></div>
       <p class="small muted">${icon('clock')} ${esc(t('ic.cadence'))}</p>
+      <div class="card section sigcard"><div class="sigfig" id="sigfig"></div><div><h3>${esc(t('ic.fig.h'))}</h3><p class="small muted">${esc(t('ic.fig.txt'))}</p><p class="small faint" style="margin-bottom:0">${esc(t('ic.fig.note'))}</p></div></div>
       <div class="card section">${network(F)}</div>
       <a class="card link section accent-em" href="#/analysis" style="text-decoration:none;color:inherit;display:block"><div class="cardhead"><h3>${icon('ai')} ${esc(t('ic.analyse'))}</h3>${icon('right')}</div><p class="muted small" style="margin:0">${esc(t('ic.analyseTxt'))}</p></a>
       <div class="grid g2 section">
@@ -239,7 +259,7 @@ export function render(v) {
         <div class="card" id="d-bm"><h3>${icon('volume')} ${esc(t('ic.bm'))}</h3><p class="small faint">${esc(t('ic.bmNote'))}</p><div class="grid g2">${(d.bigmoney?.top || []).map(x => `<div class="tile btnrow" data-go="${esc(x.sym)}" tabindex="0"><div class="row between"><b class="ellipsis">${esc(x.sym)}</b><span class="num">${x.ratio.toFixed(1)}×</span></div><div class="small ${cls(x.chg)}">${pct(x.chg)}</div></div>`).join('') || '–'}</div></div>
       </div>
       <div class="card section" id="d-an"><div class="cardhead"><h3>${icon('trend')} ${esc(t('ic.an'))}</h3></div><div id="an"></div></div>`;
-    drawLb(); drawAn();
+    drawLb(); drawAn(); figure();
   }
   function drawLb() {
     const rows = (D.engine.leader || []).filter(x => lbKind === 'all' || x.kind === lbKind).slice(0, 40), el = v.querySelector('#lb'); if (!el) return;
@@ -261,6 +281,6 @@ export function render(v) {
   v.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-go]')) { e.preventDefault(); location.hash = '#/analysis/' + encodeURIComponent(e.target.dataset.go); } });
   const off = on('data', draw);
   draw();
-  return () => { off(); };
+  return () => { off(); figSeq++; if (fig) fig.destroy(); fig = figHost = null; };
 }
 void toast; void reduced; void sparkSVG;

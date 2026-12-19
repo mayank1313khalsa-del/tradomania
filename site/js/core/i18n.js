@@ -47,6 +47,7 @@ add({
   'more.settings': ['Language, theme, rules and accounts', 'भाषा, थीम, नियम और खाते', 'Language, theme, rules aur accounts'],
   'more.health': ['Data freshness, engine runs, what is verified and what is not', 'डेटा की ताज़गी, इंजन रन, क्या जाँचा गया और क्या नहीं', 'Data ki freshness, engine runs, kya verify hua aur kya nahi'],
   'c.or': ['or', 'या', 'ya'],
+  'home.scoreTag': ['Score {s}/100 · ranking only', 'स्कोर {s}/100 · सिर्फ़ रैंकिंग', 'Score {s}/100 · sirf ranking'],
   'mode.beginner': ['Beginner', 'शुरुआती', 'Beginner'],
   'mode.advanced': ['Advanced', 'एडवांस्ड', 'Advanced'],
   'mode.label': ['Experience mode', 'अनुभव मोड', 'Experience mode'],

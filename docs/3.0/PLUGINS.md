@@ -32,9 +32,36 @@ are applied in Tradomania's own CSS tokens and components.
 
 ## Hairline in Tradomania
 
-`site/vendor/hairline/kernel.js` is Hairline's kernel, copied unchanged with its MIT notice. The
-figure that uses it is Tradomania's own file. The Node scripts (`build.mjs`, `validate.mjs`,
-`look.mjs`) could not run here; the figure was checked against the ten rules and the validator's
-list by reading, and looked at in the in-app browser, as the skill's no-Node path says.
+`site/vendor/hairline/kernel.js` is Hairline's kernel, copied byte for byte (same sha256 as the
+plugin's copy) with its MIT notice beside it. The figure is Tradomania's own file,
+`site/js/figures/sieve.js`, and `site/js/ui/figure.js` hosts it the way the plugin's bench page does.
+
+- **The figure.** Five plates stepping up and back, each with fewer holes than the one below: data,
+  context, gates, decision, and what happened afterwards. The plate under the pointer slides out
+  towards the reader and its holes light; the read-out names the stage in the reader's language.
+  It sits at the top of the Intelligence Centre, above the real network of fifteen stages.
+- **What it is not.** Decoration only. It reads no market data, no number on any page depends on
+  it, and it never moves by itself: no autoplay, no ambient loop. Under reduced motion (the
+  browser's setting or Tradomania's own) it lands at once.
+- **Rules it leans on:** 01 hit (the pointer is tested against each plate's resting top, highest
+  first, so a sliding plate cannot flip the choice), 02 order (45 ms stagger by distance),
+  03 reach (followers move 32%, 12%, then 6% of the slide; the slide is clamped), 05 rest (a
+  slight fan with the gates plate furthest out, one lit hole on the top plate).
+- **Colours.** The kernel's five palette variables are set from Tradomania's own tokens
+  (`.sigfig` in `site/css/app.css`), so it follows the light and dark themes; the figure itself
+  sets no colour.
+- **How it was checked.** Node is not installed on this Mac, so `build.mjs`, `validate.mjs` and
+  `look.mjs` could not run. Instead: the bench page was assembled by hand (kernel and figure put in
+  its two slots, nothing else changed); the validator's pattern list was ported line for line and
+  passes on the figure (and on the plugin's own riffle example, as a check of the port); the figure
+  was looked at in the in-app browser at rest, answering, at 240 px, at both slider ends and in both
+  themes; every plate's read-out was checked; the drawing's box stays inside the 400 x 320 frame at
+  the slider's far end (44 to 352 across, 52 to 282 down) and covers 46% of it at rest.
+- **Not verified:** the eight-picture sheet that `look.mjs` makes, and whether the tour (data, gates,
+  outcome, then leave) tells the figure's story to a person who presses play. The site does not
+  play the tour.
+
+Hairline Adopt was not used: the brief asks for one signature illustration, and the brand mark
+stays as it is.
 
 (Filled in as each phase lands: where each plugin was used and why.)
