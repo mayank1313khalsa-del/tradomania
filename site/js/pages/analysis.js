@@ -1,4 +1,4 @@
-// AI Analysis: the signature screen. Eleven real checks run in a Web Worker on real data; each
+// Market analysis (called "AI Analysis" before 3.0; no AI model runs here): the signature screen. Eleven real checks run in a Web Worker on real data; each
 // step lights up when the worker actually starts it and settles when the worker reports back.
 // Guided pace pauses the worker between steps so a beginner can read; it never fakes progress.
 import {t, add, tri, getLang} from '../core/i18n.js';

@@ -29,7 +29,7 @@ add({
   'app.tag': ['Learn · Research · Practise', 'सीखें · जाँचें · अभ्यास करें', 'Seekho · Research · Practice'],
   'nav.home': ['Home', 'होम', 'Home'],
   'nav.discover': ['Discover', 'खोजें', 'Discover'],
-  'nav.analysis': ['AI Analysis', 'AI विश्लेषण', 'AI Analysis'],
+  'nav.analysis': ['Market analysis', 'बाज़ार विश्लेषण', 'Market analysis'],
   'nav.trade': ['Paper Trading', 'पेपर ट्रेडिंग', 'Paper Trading'],
   'nav.learn': ['Academy', 'अकादमी', 'Academy'],
   'nav.intelligence': ['Intelligence', 'इंटेलिजेंस', 'Intelligence'],
