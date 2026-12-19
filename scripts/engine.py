@@ -896,8 +896,8 @@ def main():
         sb = {sym: s["sess"] for sym, s in S.items() if s["market"] == m and s.get("sess")}
         ds = sorted(dates[m])
         cut = ds[-ST.EMBARGO] if len(ds) >= ST.EMBARGO else None   # leave out the last session(s): the embargo
-        rows = [r_ for rows_ in sb.values() for r_ in rows_ if cut is None or r_["d"] < cut]
-        live_choice[m] = ST.choose([{"res": r_["res"]} for r_ in rows], len(rows))
+        past = [r_ for rows_ in sb.values() for r_ in rows_ if cut is None or r_["d"] < cut]   # not "rows": that name holds the page's rows
+        live_choice[m] = ST.choose([{"res": r_["res"]} for r_ in past], len(past))
         market_ev[m]["next_variant"] = live_choice[m][0]
         market_ev[m]["next_variant_label"] = ST.vlabel(vmap[live_choice[m][0]]) if live_choice[m][0] else None
     desks["evidence"] = {"seconds": r(time.time() - t, 1), "market": market_ev}
