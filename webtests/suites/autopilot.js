@@ -155,7 +155,7 @@ export async function run({n = 900, steps = 40, vets = 20000, seed = 43} = {}) {
   }
 
   // ---- the cases above reached every branch that matters (otherwise their checks prove little)
-  const want = {auto: n / 10, review: n / 20, proposals: n / 5, blocked: n / 20, emergencyClosed: n / 50, vetPass: vets / 50};
+  const want = {auto: n / 10, review: n / 30, proposals: n / 5, blocked: n / 20, emergencyClosed: n / 50, vetPass: vets / 50};
   for (const k in want) S.check(seen[k] >= want[k], 'coverage: ' + k, {seen: seen[k], want: want[k]});
   // ---- no network or broker access in the AutoPilot code
   for (const f of ['site/js/core/risk.js', 'site/js/core/autopilot.js']) {

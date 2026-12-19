@@ -12,7 +12,7 @@ import {paperBoot} from './core/paperctl.js';
 const ROUTES = {
   home: () => import('./pages/home.js'), discover: () => import('./pages/discover.js'), analysis: () => import('./pages/analysis.js'),
   trade: () => import('./pages/trade.js'), learn: () => import('./pages/learn.js'), portfolio: () => import('./pages/portfolio.js'),
-  engine: () => import('./pages/engine.js'), settings: () => import('./pages/settings.js')
+  engine: () => import('./pages/engine.js'), settings: () => import('./pages/settings.js'), autopilot: () => import('./pages/autopilot.js')
 };
 const NAV = [['home', 'home', 'nav.home'], ['discover', 'discover', 'nav.discover'], ['analysis', 'ai', 'nav.analysis'], ['trade', 'trade', 'nav.trade'], ['learn', 'learn', 'nav.learn'], ['portfolio', 'portfolio', 'nav.portfolio']];
 // links from the old one-page site keep working
@@ -116,6 +116,7 @@ async function boot() {
   await loadSnapshot();
   startPolling(); startCrypto(); startDemo();
   paperBoot();
+  import('./core/apboot.js').then(m => m.pilot()).catch(e => console.warn('AutoPilot is unavailable:', e));
   if (CLOUD) import('./core/backend.js').then(b => b.boot()).catch(e => console.warn('Cloud accounts are unavailable:', e));
   if (!settings().onboarded) { const m = await import('./pages/onboarding.js'); m.start(); }
   route();
