@@ -39,10 +39,11 @@ outside), **experimental** (built, kept apart from the live engine until it has 
 
 ## Phase E: AutoPilot and backend
 
-- [ ] Personal automated practice book (browser), start / pause / stop / emergency pause, review mode
-- [ ] Independent portfolio risk engine with veto
-- [ ] Post-trade reports
-- [ ] Backend status shown honestly; Supabase stays owner-setup
+- [x] Personal automated practice book (browser), start / pause / stop / emergency stop, review mode
+      (site/js/core/autopilot.js, site/js/pages/autopilot.js; runs only while a tab is open)
+- [x] Independent portfolio risk engine with veto (site/js/core/risk.js, 24 hard checks, no off switch)
+- [x] Post-trade reports and a drift check that pauses AutoPilot
+- [ ] Backend status shown honestly (System Health page, phase F); Supabase stays owner-setup
 
 ## Phase F: design, Intelligence Centre, beginner flow
 
@@ -76,3 +77,7 @@ outside), **experimental** (built, kept apart from the live engine until it has 
   averages -0.075R a trade after costs over 1,629 out-of-sample trades (pooled choice), and no
   strategy in the Lab passes after costs. The engine therefore opens no automated trades, and
   the Lab's champion is cash. 379 Python tests, 66,614 generated web cases pass.
+- 19 Dec 2026: phase E done. AutoPilot practice book and its risk engine; 87,516 generated web
+  cases and 750,293 checks pass. Browser check: setup, start, emergency stop with an acknowledged
+  clear, and an automatic practice order (local wiring test, then deleted) placed with its stop
+  and target, loss at the stop after costs 4.9997 of a 5 USDT limit.
