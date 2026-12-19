@@ -72,7 +72,7 @@ export function render(v) {
         <div class="field">${esc(t('st.lang'))}${seg('lang', LANGS, s.lang, 'full')}</div></div>
       <div class="card"><h3>${icon('ai')} ${esc(t('st.analysis'))}</h3><div class="grid g2">
         <div class="field">${esc(t('an.pace') === 'an.pace' ? 'Pace' : t('an.pace'))}${seg('pace', [['paced', 'Guided'], ['full', 'Full speed']], s.analysisPace)}</div>
-        <div class="field">Simulated sessions${seg('simn', [['10000', '10,000'], ['100000', '100,000']], String(s.simN))}</div>
+        <div class="field">Simulated sessions${seg('simn', [['20000', '20,000+'], ['100000', '100,000']], String(s.simN >= 100000 ? 100000 : 20000))}</div>
         <label class="field">Random seed<input class="input num" type="number" id="sseed" min="1" step="1" value="${s.seed}"></label>
         <label class="field">Stop-loss rule<select class="input" id="srule">${[['auto', 'Opening-range midpoint when possible'], ['or_mid', 'Opening-range midpoint'], ['or_low', 'Opening-range low'], ['pct', 'A fixed % below entry']].map(([k, l]) => `<option value="${k}" ${(s.stopRule || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field">Stop distance (%)<input class="input num" type="number" id="spct" min="0.1" max="10" step="0.1" value="${s.stopPct ?? 1}"></label>

@@ -1,9 +1,14 @@
-// The Time Machine, in the browser. Same method as scripts/engine.py (desk 5):
-// rebuild the rest of the session many times from the stock's own past 5-minute bars,
-// drawn from the same time of day (±10 minutes), then check stop first / target first / neither.
-// Added here: costs, drawdown inside the trade, an out-of-sample calibration check,
-// a look-ahead check, a sensitivity grid, and every past session listed one by one.
+// The Time Machine, in the browser. Same method as scripts/strategies.py time_machine:
+// rebuild the rest of the session many times from the stock's own past 5-minute bars, then check
+// stop first / target first / neither, and price every exit after costs (docs/3.0/CALC_SPEC.md).
+//   replayNet  3.0: block bootstrap (runs of bars copied from one past session, so a quiet or a
+//              wild afternoon stays quiet or wild), fills and costs from quant.js, net R, expected
+//              shortfall, and more paths until the standard error is small enough.
+//   replay     2.0: every bar drawn on its own from bars within 10 minutes of its time of day,
+//              exits at exactly the stop or target, before costs. Kept as the comparison baseline.
+// Also: an out-of-sample calibration check, a sensitivity grid, and every past session one by one.
 import {rng32, quantile} from './util.js';
+import {marketFill, costOf, distStats} from './quant.js';
 
 /** Ratios [o,h,l,c] / previous close, by minute of day, from full sessions only. */
 export function poolRatios(days, full) {
@@ -27,6 +32,102 @@ export function candidates(by, minutes) {
     const n = parts.reduce((a, p) => a + p.length, 0), out = new Float64Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
     return out;
   }).filter(c => c.length);
+}
+
+/** For the block bootstrap: bar ratios [o,h,l,c] / previous close of every complete past session at
+    each minute in `minutes` (NaN where that session has no bar there). */
+export function sessionTable(days, full, minutes) {
+  const col = new Map(minutes.map((m, j) => [m, j])), sess = days.filter(d => d.b.length >= full - 1);
+  const S = sess.length, K = minutes.length, A = new Float64Array(S * K * 4).fill(NaN);
+  sess.forEach((d, s) => {
+    for (let i = 1; i < d.b.length; i++) {
+      const pc = d.b[i - 1][3], j = col.get(d.t[i]);
+      if (j == null || !(pc > 0) || d.t[i] - d.t[i - 1] !== 5) continue;
+      const o = (s * K + j) * 4, b = d.b[i];
+      A[o] = b[0] / pc; A[o + 1] = b[1] / pc; A[o + 2] = b[2] / pc; A[o + 3] = b[3] / pc;
+    }
+  });
+  return {A, S, K};
+}
+
+/** Net-of-cost replays (CALC_SPEC sections 2, 3 and 9). method 'block' (default) or 'iid'.
+    cand: per-step pools from candidates() (the iid draws, and the fallback where a session has no
+    bar); table: sessionTable() for the same minutes. Paths are added in batches while the standard
+    error of the mean net R is above seTarget, up to nMax. grid: optional [{label, stop, target, tR, qty}]
+    priced after costs on the first gridN paths. */
+export function replayNet({cand, table = null, method = 'block', meanBlock = 6, market, qty, entry, stop, target, liq = {}, tick = null, product = 'intraday',
+  n = 20000, nMax = 100000, seTarget = 0.01, seed = 19, onProgress, fanCap = 4000, sampleK = 40, checkpoints = 40, grid = null, gridN = 10000}) {
+  const K = cand.length, risk = entry - stop;
+  if (!K || !(risk > 0) || !(qty > 0) || !(target > entry)) return null;
+  const block = method === 'block' && table && table.S >= 5 && table.K === K;
+  const rnd = rng32(seed), jumpP = 1 / meanBlock, A = block ? table.A : null, S = block ? table.S : 0;
+  const eFill = marketFill(market, 'buy', qty, entry, liq, tick), eCost = costOf(market, 'buy', qty, eFill, product), riskMoney = qty * risk;
+  const sellFill = ref => marketFill(market, 'sell', qty, ref, liq, tick);
+  const netOf = x => ((x - eFill) * qty - eCost - costOf(market, 'sell', qty, x, product)) / riskMoney;
+  const G = grid ? grid.map(g => { const ef = marketFill(market, 'buy', g.qty, entry, liq, tick); return {...g, ef, ec: costOf(market, 'buy', g.qty, ef, product), rm: g.qty * (entry - g.stop), sum: 0, sq: 0, tf: 0, sf: 0, n: 0}; }) : null;
+  const ck = []; const nck = Math.min(K, checkpoints); for (let i = 0; i < nck; i++) ck.push(Math.round(i * (K - 1) / Math.max(1, nck - 1)));
+  const fanN = Math.min(n, fanCap), fan = ck.map(() => new Float64Array(fanN)), sample = [];
+  const RN = new Float64Array(nMax), RG = new Float64Array(nMax), MAE = new Float64Array(nMax);
+  let tf = 0, sf = 0, nei = 0, gaps = 0, i = 0, mean = 0, m2 = 0, target_n = n;
+  const gs = G ? new Int8Array(G.length) : null, gx = G ? new Float64Array(G.length) : null;
+  const chunk = 5000;
+  while (i < target_n) {
+    let p = entry, s = block ? Math.floor(rnd() * S) : 0, kind = 2, xRef = 0, lastC = entry, gapped = false, lowest = entry;
+    const keepPath = i < sampleK ? [] : null, record = i < fanN;
+    const doGrid = G && i < gridN; if (doGrid) gs.fill(0);
+    let ci = 0;
+    for (let j = 0; j < K; j++) {
+      let ro, rh, rl, rc;
+      let o = -1;
+      if (block) { if (j && rnd() < jumpP) s = Math.floor(rnd() * S); o = (s * K + j) * 4; if (A[o] !== A[o]) o = -1; }
+      if (o >= 0) { ro = A[o]; rh = A[o + 1]; rl = A[o + 2]; rc = A[o + 3]; }
+      else { const c = cand[j], r = Math.floor(rnd() * (c.length / 4)) * 4; ro = c[r]; rh = c[r + 1]; rl = c[r + 2]; rc = c[r + 3]; }
+      const O = p * ro, C = p * rc, H = Math.max(p * rh, O, C), L = Math.min(p * rl, O, C);
+      if (doGrid) for (let g = 0; g < G.length; g++) if (!gs[g]) { const x = G[g]; if (L <= x.stop) { gs[g] = -1; gx[g] = Math.min(x.stop, O); } else if (H >= x.target) { gs[g] = 1; gx[g] = Math.max(x.target, O); } }
+      if (kind === 2 && xRef === 0) { if (L < lowest) lowest = L; if (L <= stop) { kind = 0; xRef = Math.min(stop, O); gapped = O < stop; } else if (H >= target) { kind = 1; xRef = Math.max(target, O); } }
+      p = C; lastC = C;
+      if (ci < ck.length && ck[ci] === j) { if (record) fan[ci][i] = p; if (keepPath) keepPath.push(p); ci++; }
+      if (xRef && !doGrid && !record && !keepPath) break;   // nothing else to record for this path
+    }
+    const x = kind === 0 ? sellFill(xRef) : kind === 1 ? xRef : sellFill(lastC);
+    const rn = netOf(x), rg = (x - eFill) * qty / riskMoney;
+    RN[i] = rn; RG[i] = rg; MAE[i] = Math.max(0, (entry - Math.max(lowest, stop)) / risk);
+    if (kind === 0) { sf++; if (gapped) gaps++; } else if (kind === 1) tf++; else nei++;
+    if (doGrid) for (let g = 0; g < G.length; g++) {
+      const z = G[g]; let xf;
+      if (gs[g] === -1) { xf = marketFill(market, 'sell', z.qty, gx[g], liq, tick); z.sf++; } else if (gs[g] === 1) { xf = gx[g]; z.tf++; } else xf = marketFill(market, 'sell', z.qty, lastC, liq, tick);
+      const v = ((xf - z.ef) * z.qty - z.ec - costOf(market, 'sell', z.qty, xf, product)) / z.rm; z.sum += v; z.n++;
+    }
+    if (keepPath) sample.push(keepPath);
+    i++;
+    const d = rn - mean; mean += d / i; m2 += d * (rn - mean);
+    if (i % chunk === 0 || i === target_n) {
+      if (onProgress) onProgress(i, target_n);
+      if (i === target_n && i < nMax) {
+        const se = Math.sqrt(m2 / (i - 1) / i);
+        if (se > seTarget) target_n = Math.min(nMax, Math.max(i + chunk, Math.ceil((se / seTarget) ** 2 * i)));
+      }
+    }
+  }
+  const N = i, rnA = RN.subarray(0, N), rgA = RG.subarray(0, N), maeS = Float64Array.from(MAE.subarray(0, N)).sort();
+  const st = distStats(Array.from(rnA));
+  let gsum = 0; for (let k = 0; k < N; k++) gsum += rgA[k];
+  let pos = 0; for (let k = 0; k < N; k++) if (rnA[k] > 0) pos++;
+  const tenth = []; const bs = Math.floor(N / 10); if (bs >= 2) for (let b = 0; b < 10; b++) { let a = 0; for (let k = b * bs; k < (b + 1) * bs; k++) a += rnA[k]; tenth.push(a / bs); }
+  const tm = tenth.length ? tenth.reduce((a, b) => a + b, 0) / tenth.length : 0;
+  const tR = (target - entry) / risk, lo = -1.6, hi = Math.max(tR + 0.5, 1.5), bins = 24, counts = new Array(bins).fill(0);
+  for (let k = 0; k < N; k++) { const v = rnA[k]; counts[Math.min(bins - 1, Math.max(0, Math.floor((Math.min(Math.max(v, lo), hi - 1e-9) - lo) / (hi - lo) * bins)))]++; }
+  const pct = q => ck.map((_, k) => quantile(Float64Array.from(fan[k].subarray(0, fanN)).sort(), q));
+  return {
+    method: block ? 'block' : 'iid', meanBlock: block ? meanBlock : null, sessions: block ? S : null, n: N, seed, steps: K, tR,
+    tf: tf / N, sf: sf / N, nei: nei / N, evNet: st.mean, evGross: gsum / N, median: st.median, pLoss: st.pLoss, pNetPos: pos / N, es: st.es,
+    q05: st.q05, q25: st.q25, q75: st.q75, q95: st.q95, p10: quantile(Float64Array.from(rnA).sort(), 0.1), p90: quantile(Float64Array.from(rnA).sort(), 0.9),
+    maeMedian: quantile(maeS, 0.5), mae90: quantile(maeS, 0.9), mcSe: st.mcSe, seTarget, converged: st.mcSe <= seTarget, batchSpread: tenth.length > 1 ? Math.sqrt(tenth.reduce((a, b) => a + (b - tm) ** 2, 0) / (tenth.length - 1)) : null,
+    gapShare: gaps / N, costR: (eCost + costOf(market, 'sell', qty, sellFill(entry), product) + (eFill - sellFill(entry)) * qty) / riskMoney,
+    hist: {counts, edges: Array.from({length: bins + 1}, (_, k) => lo + (hi - lo) * k / bins), total: N},
+    fan: {idx: ck, p5: pct(.05), p25: pct(.25), p50: pct(.5), p75: pct(.75), p95: pct(.95), paths: sample},
+    grid: G ? G.map(z => ({label: z.label, stop: z.stop, target: z.target, tR: z.tR, tf: z.tf / z.n, sf: z.sf / z.n, evNet: z.sum / z.n, n: z.n})) : null
+  };
 }
 
 /** Monte Carlo replays. Returns outcome shares, R distribution, fan percentiles, sample paths,

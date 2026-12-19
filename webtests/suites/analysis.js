@@ -20,7 +20,7 @@ export function run({n = 120, seed = 31} = {}) {
     const rules = defaultRules('india', r.pick([20000, 100000, 500000]));
     const ctx = {market: 'india', sym: 'TEST', rules, cash: rules.budget, livePrice: today.b[today.b.length - 1][3], today: {},
       status: openNow ? {open: true, key: 'D999', min: nowMin, phase: 'open'} : {open: false, key: 'D999', min: 960, phase: 'after'},
-      settings: {stopRule: r.pick(['auto', 'auto', 'or_mid', 'pct']), stopPct: r.pick([0.5, 1, 1.5]), tR: r.pick([1, 1.5, 2, 3]), n: 400, seed: 19}};
+      settings: {stopRule: r.pick(['auto', 'auto', 'or_mid', 'pct']), stopPct: r.pick([0.5, 1, 1.5]), tR: r.pick([1, 1.5, 2, 3]), n: 400, nMax: 400, seed: 19}};
     const tag = {i, openNow, cut, settings: ctx.settings};
     const chart = chartAnalysis(days, ctx);
     const ent = entryCheck(days, chart, ctx);

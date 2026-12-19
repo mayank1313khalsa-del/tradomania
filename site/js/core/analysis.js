@@ -1,7 +1,8 @@
 // The eleven analysis steps as pure functions over real data. The worker runs them in order
 // and reports each one as it finishes; the page turns the numbers into words.
 import {median, mean, std, round} from './util.js';
-import {poolRatios, candidates, replay, pastSessions, summarizeSessions, outOfSample, verdict} from './sim.js';
+import {poolRatios, candidates, replay, replayNet, sessionTable, pastSessions, summarizeSessions, outOfSample, verdict} from './sim.js';
+import {tickFor, planEconomics, VERSION as CALC_VERSION} from './quant.js';
 import {sizePosition, riskChecks, roundTripCosts, fillCosts} from './fin.js';
 
 export const STEPS = ['data', 'chart', 'volume', 'news', 'trend', 'entry', 'exit', 'history', 'montecarlo', 'risk', 'summary'];
@@ -197,21 +198,36 @@ export function monteCarlo(days, plan, ctx, costR, onProgress, rule) {
   const minutes = []; for (let m = plan.entryMin; m + 5 <= plan.until; m += 5) minutes.push(m);
   if (minutes.length < 3) return {status: 'failed', reason: 'late', sessions: pool.length, lookahead};
   const cand = candidates(by, minutes);
-  const n = +ctx.settings.n || 10000, seed = +ctx.settings.seed || 19;
-  // sensitivity grid: other stops and targets on the same simulated paths
+  const n = +ctx.settings.n || 20000, seed = +ctx.settings.seed || 19, method = ctx.settings.method === 'iid' ? 'iid' : 'block';
+  const fractional = ctx.market === 'crypto', product = 'intraday';
+  const tick = tickFor(ctx.market, plan.entry, ctx.tick), liq = {avg5mValue: avg5mValue(past)};
+  const qtyFor = stop => { const q = sizePosition({entry: plan.entry, stop, rules: ctx.rules, cash: ctx.cash ?? Infinity, fractional}).qty; return q > 0 ? q : (fractional ? 0.000001 : 1); };
+  const qty = qtyFor(plan.stop);
+  // sensitivity grid: other stops and targets on the same simulated paths, each sized and priced after costs
   const pcts = ctx.market === 'crypto' ? [0.5, 1, 1.5, 2, 3] : [0.5, 0.75, 1, 1.5, 2];
   const stops = [...(plan.rule === 'or_mid' || plan.rule === 'or_low' ? [{label: plan.rule === 'or_mid' ? 'OR mid' : 'OR low', stop: plan.stop}] : []), ...pcts.map(p => ({label: p + '%', stop: plan.entry * (1 - p / 100)}))];
-  const grid = []; for (const s of stops) for (const tR of [1, 1.5, 2, 3]) { const risk = plan.entry - s.stop; grid.push({label: s.label, stop: s.stop, tR, target: plan.entry + tR * risk, entry: plan.entry, costR: costR * (plan.risk / risk)}); }
+  const grid = []; for (const s of stops) for (const tR of [1, 1.5, 2, 3]) { const risk = plan.entry - s.stop; grid.push({label: s.label, stop: s.stop, tR, target: plan.entry + tR * risk, qty: qtyFor(s.stop)}); }
   const t0 = performance.now();
-  const sim = replay({cand, entry: plan.entry, stop: plan.stop, target: plan.target, n, seed, costR, grid: n <= 20000 ? grid : null, onProgress});
-  let g = sim.grid;
-  if (!g) g = replay({cand, entry: plan.entry, stop: plan.stop, target: plan.target, n: 10000, seed, costR, grid, fanCap: 0, sampleK: 0, checkpoints: 2}).grid;
+  const table = method === 'block' ? sessionTable(pool, P.full, minutes) : null;
+  const sim = replayNet({cand, table, method, market: ctx.market, qty, entry: plan.entry, stop: plan.stop, target: plan.target, liq, tick, product,
+    n, nMax: Math.max(n, +ctx.settings.nMax || 100000), seed, grid, gridN: Math.min(10000, n), onProgress});
   const ms = performance.now() - t0;
+  // the 2.0 Time Machine on the same plan, for comparison: bars drawn one by one, exits at exactly the stop or target, before costs
+  const old = replay({cand, entry: plan.entry, stop: plan.stop, target: plan.target, n: 10000, seed, costR, fanCap: 0, sampleK: 0, checkpoints: 2});
+  const econ = planEconomics(ctx.market, qty, plan.entry, plan.stop, plan.target, liq, tick, product);
   const oos = outOfSample(past, P.full, rule, {seed});
-  const v = verdict(sim.tf, sim.sf, sim.tR, costR);
+  const v = verdict(sim.tf, sim.sf, sim.tR, sim.costR);
   const minutesFan = sim.fan.idx.map(i => minutes[i] + 5);
-  return {status: sim.evNet < 0 ? 'warning' : 'done', ...sim, grid: g, verdict: v, sessions: pool.length, minutes: minutesFan, lookahead, oos, ms,
-    poolRows: cand.reduce((a, c) => a + c.length / 4, 0)};
+  // ev (gross) is kept for pages that show "before costs" next to "after costs"
+  return {status: sim.evNet < 0 ? 'warning' : 'done', ...sim, ev: sim.evGross, grid: sim.grid, verdict: v, sessions: pool.length, minutes: minutesFan, lookahead, oos, ms,
+    poolRows: cand.reduce((a, c) => a + c.length / 4, 0), qty, tick, liq, econ, calc: CALC_VERSION,
+    baseline: old ? {method: 'iid (2.0)', tf: old.tf, sf: old.sf, nei: old.nei, ev: old.ev, evMinusCost: old.ev - costR, n: old.n} : null};
+}
+/** Average traded value of a 5-minute bar over the last 20 sessions (point in time: past sessions only). */
+export function avg5mValue(past) {
+  let tot = 0, k = 0;
+  for (const d of past.slice(-20)) if (d.v) for (let i = 0; i < d.b.length; i++) if (d.v[i]) { tot += d.v[i] * d.b[i][3]; k++; }
+  return k ? tot / k : 0;
 }
 
 // ---------------------------------------------------------------- 10 size and risk

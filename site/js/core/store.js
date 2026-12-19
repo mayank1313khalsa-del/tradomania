@@ -24,7 +24,7 @@ export function withLock(name, fn) {
 
 export const DEFAULT_SETTINGS = {
   onboarded: false, lang: 'en', theme: 'dark', mode: 'beginner', motion: 'full', explain: false, name: '',
-  markets: 'both', experience: 'beginner', goal: 'learn', homeMarket: 'india', tour: false, analysisPace: 'paced', simN: 10000, seed: 19
+  markets: 'both', experience: 'beginner', goal: 'learn', homeMarket: 'india', tour: false, analysisPace: 'paced', simN: 20000, seed: 19
 };
 export function settings() { return {...DEFAULT_SETTINGS, ...store.get('settings', {})}; }
 export function setSettings(patch) { const s = {...settings(), ...patch}; store.set('settings', s); return s; }

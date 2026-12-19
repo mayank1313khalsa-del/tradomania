@@ -60,7 +60,7 @@ export function exitFill(market, kind, qty, level, barOpen = null, close = null,
   if (kind === 'target') return [barOpen != null ? Math.max(level, barOpen) : level, false];
   return [marketFill(market, 'sell', qty, close, liq, tick), false];
 }
-const costOf = (market, side, qty, price, product) => market === 'india' || market === 'crypto' ? fillCosts({market, product, side, qty, price}).total : 0;
+export const costOf = (market, side, qty, price, product = 'intraday') => market === 'india' || market === 'crypto' ? fillCosts({market, product, side, qty, price}).total : 0;
 export function tradeNet(market, qty, entryRef, stop, kind, level = null, barOpen = null, close = null, liq, tick, product = 'intraday') {
   const riskMoney = qty * (entryRef - stop);
   const eFill = marketFill(market, 'buy', qty, entryRef, liq, tick);
