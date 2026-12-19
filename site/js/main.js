@@ -79,9 +79,9 @@ function moreSheet() {
 }
 export function statusText() {
   const st = nseStatus(new Date(), newestStockDay() || null);
-  const nse = st.open ? `<span class="dot on"></span>${esc(t('status.nseOpen'))}` : `<span class="dot"></span>${esc(t('status.nseClosed'))}${st.phase === 'holiday' ? ' · ' + esc(st.holiday) : ''}`;
+  const nse = st.open ? `<span class="dot on"></span>${esc(t('status.nseOpen'))}` : `<span class="dot"></span>${esc(t('status.nseClosed'))}${st.phase === 'holiday' ? ', ' + esc(st.holiday) : ''}`;
   const live = feed.state === 'live' || feed.state === 'rest';
-  return {st, html: `${nse} · ${esc(fmtIST(new Date()))} IST · <span class="dot ${live ? 'cy' : feed.state === 'offline' ? 'rd' : ''}"></span>${esc(t(live ? 'status.cryptoLive' : 'status.crypto'))}`};
+  return {st, html: `${nse} <span class="sep" aria-hidden="true"></span> ${esc(fmtIST(new Date()))} IST <span class="sep" aria-hidden="true"></span> <span class="dot ${live ? 'cy' : feed.state === 'offline' ? 'rd' : ''}"></span>${esc(t(live ? 'status.cryptoLive' : 'status.crypto'))}`};
 }
 function statusPill() { const el = $('#statuspill'); if (el) el.innerHTML = statusText().html; }
 

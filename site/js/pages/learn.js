@@ -75,7 +75,7 @@ function extraBadges() {
 function index(v) {
   const st = learnState(), done = LESSONS.filter(l => st.done[l.id]).length, badges = badgeState(extraBadges());
   v.innerHTML = `
-  <div class="pagehead"><div><div class="eyebrow vi">${esc(t('nav.learn'))}</div><h1>${esc(t('learn.title'))}</h1><p>${esc(t('learn.sub'))}</p></div>
+  <div class="pagehead"><div><h1>${esc(t('learn.title'))}</h1><p>${esc(t('learn.sub'))}</p></div>
     <div class="row" style="gap:12px">${ringSVG(done / LESSONS.length, 76, 'var(--vi)', Math.round(done / LESSONS.length * 100) + '%')}<span class="small muted">${esc(t('learn.progress', {d: done, n: LESSONS.length}))}</span></div></div>
   <div class="lesson-grid">${LESSONS.map((l, i) => `<a class="card link tight" href="#/learn/${l.id}" style="text-decoration:none;color:inherit">
     <div class="lesson"><div class="ico ${st.done[l.id] ? 'done' : ''}">${icon(l.icon)}</div><div class="grow"><div class="small faint">${i + 1} · ${esc(t('learn.min', {n: l.mins}))}</div><b>${esc(tri(l.title))}</b><div class="small muted">${esc(tri(l.blurb))}</div></div>${icon('right')}</div></a>`).join('')}</div>
@@ -104,7 +104,7 @@ function player(v, L) {
       if (s.widget) cleanup = WIDGETS[s.widget](el.querySelector('#w'));
     } else if (phase === 'quiz') {
       const Q = L.quiz[q];
-      el.innerHTML = `<div class="eyebrow vi">${esc(t('learn.quiz'))} · ${esc(t('learn.qn', {i: q + 1, n: L.quiz.length}))}</div><h2 style="margin-top:8px">${esc(tri(Q.q))}</h2>
+      el.innerHTML = `<p class="small muted" role="status" style="margin:0">${esc(t('learn.quiz'))}: ${esc(t('learn.qn', {i: q + 1, n: L.quiz.length}))}</p><h2 style="margin-top:6px">${esc(tri(Q.q))}</h2>
         <div class="quiz" role="group">${Q.a.map((a, k) => `<button data-k="${k}">${esc(tri(a))}</button>`).join('')}</div><div id="why" aria-live="polite"></div>`;
       el.querySelector('.quiz').addEventListener('click', e => {
         const b = e.target.closest('[data-k]'); if (!b || el.querySelector('.quiz').dataset.done) return;

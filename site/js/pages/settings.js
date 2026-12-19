@@ -60,7 +60,7 @@ export function render(v) {
   let rm = 'india';
   const kb = Math.round(Object.keys(localStorage).filter(k => k.startsWith('t2:')).reduce((a, k) => a + (localStorage.getItem(k) || '').length, 0) / 1024);
   const cfg = window.TRADOMANIA_CONFIG || {};
-  v.innerHTML = `<div class="pagehead"><div><div class="eyebrow">${icon('settings')} ${esc(t('nav.settings'))}</div><h1>${esc(t('st.title'))}</h1><p>${esc(t('st.sub'))}</p></div></div>
+  v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('st.title'))}</h1><p>${esc(t('st.sub'))}</p></div></div>
   <div class="grid g2">
     <div class="stack">
       <div class="card"><h3>${icon('user')} ${esc(t('st.you'))}</h3><label class="field">${esc(t('st.name'))}<input class="input" id="sname" maxlength="40" value="${esc(s.name || '')}" autocomplete="given-name"></label></div>
@@ -88,7 +88,7 @@ export function render(v) {
       <div class="card"><h3>${icon('book')} ${esc(t('st.sources'))}</h3><dl class="kv text">${SOURCES.map(([k, x]) => `<dt>${esc(k)}</dt><dd class="small">${esc(x)}</dd>`).join('')}</dl></div>
       <div class="card"><h3>${icon('warn')} ${esc(t('st.limits'))}</h3><ul class="small muted" style="padding-left:18px;margin:0">${LIMITS.map(x => `<li style="margin-bottom:6px">${esc(x)}</li>`).join('')}</ul></div>
       <div class="card"><h3>${icon('history')} ${esc(t('st.classic'))}</h3><p class="small muted">${esc(t('st.classicTxt'))}</p><a class="btn sm ghost" href="legacy/">${esc(t('st.classic'))} ${icon('right')}</a></div>
-      <div class="card"><h3>${icon('info')} ${esc(t('st.about'))}</h3><p class="small muted">Tradomania 2.0${D.engine ? ' · engine run ' + esc(D.engine.built_ist) : ''}</p><p class="small">${esc(t('st.disclaimer'))}</p></div>
+      <div class="card"><h3>${icon('info')} ${esc(t('st.about'))}</h3><p class="small muted">Tradomania 3.0${D.engine ? ', engine run ' + esc(D.engine.built_ist) : ''}</p><p class="small">${esc(t('st.disclaimer'))}</p></div>
     </div>
   </div>`;
   const $ = q => v.querySelector(q);

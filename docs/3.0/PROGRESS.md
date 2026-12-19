@@ -53,12 +53,12 @@ outside), **experimental** (built, kept apart from the live engine until it has 
       amber in the light theme had been between 3.1 and 4.7)
 - [x] Eight sections, More menu on phones, System Health / Trust Centre
 - [x] Intelligence Centre network with real steps; Hairline figure (docs/3.0/PLUGINS.md)
-- [ ] Beginner answers on every analysis
+- [x] Beginner answers on every analysis (each of the 11 steps has a plain explanation, and the summary is in plain words)
 
 ## Phase G: Unslop and Hallmark reviews
 
-- [ ] Unslop pass
-- [ ] Hallmark critique
+- [x] Unslop pass (docs/3.0/PLUGINS.md)
+- [x] Hallmark critique and polish (docs/3.0/PLUGINS.md)
 
 ## Phase H: tests and browser journeys
 
@@ -89,3 +89,8 @@ outside), **experimental** (built, kept apart from the live engine until it has 
   data (an honest "no opportunity right now" when nothing passes), Hairline figure. Release URLs
   are now stamped per deploy, and a boot watchdog offers a reload instead of a stuck loading
   screen. Checked in the browser on desktop and at 375 px.
+- 19 Dec 2026: phase G. Unslop removed the generated look from the chrome (washes, gradient
+  buttons with glows, the sparkle logo, pulsing dots, uppercase labels, emoji icons). Hallmark's
+  audit then fixed repeated page labels, boxes inside boxes, dot-joined lists, three inks below
+  WCAG AA, colours written outside the tokens, and layout animation. Every change and every line
+  of copy that changed is listed in docs/3.0/PLUGINS.md.

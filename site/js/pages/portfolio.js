@@ -52,7 +52,7 @@ export function render(v, [tabArg]) {
   // open on the account that has something in it, else the one chosen at the welcome step
   const busy = PC.MARKETS.find(m => { const a = PC.account(m); return a && (a.trades.length || Object.keys(a.positions).length); });
   let market = busy || (settings().homeMarket === 'crypto' ? 'crypto' : 'india'), charts = [], offs = [];
-  v.innerHTML = `<div class="pagehead"><div><div class="eyebrow cy">${esc(t('nav.portfolio'))}</div><h1>${esc(t('pf.title'))}</h1><p>${esc(t('pf.sub'))}</p></div></div>
+  v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('pf.title'))}</h1><p>${esc(t('pf.sub'))}</p></div></div>
     <div class="chips scroll" role="tablist">${['mine', 'engine', 'backtests', 'sims'].map(k => `<button class="chip" role="tab" data-tab="${k}" aria-selected="${k === tab}" aria-pressed="${k === tab}">${esc(t('pf.t.' + k))}</button>`).join('')}</div>
     <div id="pbody" class="section"></div>`;
   const body = v.querySelector('#pbody');

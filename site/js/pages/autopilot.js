@@ -18,7 +18,7 @@ add({
   'ap.sub': ['Follows the engine\'s approved plans on two practice accounts of its own, with virtual money. Every trade passes an independent risk check first.', 'इंजन की मंज़ूर योजनाओं पर अपने दो अभ्यास खातों में, वर्चुअल पैसे से, चलता है। हर ट्रेड पहले एक अलग जोखिम जाँच से गुज़रता है।', 'Engine ke approved plans pe apne do practice accounts mein, virtual paise se, chalta hai. Har trade pehle ek alag risk check se guzarta hai.'],
   'ap.setup.title': ['Set up AutoPilot practice', 'ऑटोपायलट अभ्यास शुरू करें', 'AutoPilot practice set up karo'],
   'ap.setup.note': ['Two new practice accounts, ₹1,00,000 and 1,000 USDT of virtual money, kept apart from your own practice accounts. They start switched off, in review mode.', 'दो नए अभ्यास खाते, ₹1,00,000 और 1,000 USDT वर्चुअल पैसे, आपके अपने अभ्यास खातों से अलग। ये बंद हालत में, रिव्यू मोड में शुरू होते हैं।', 'Do naye practice accounts, ₹1,00,000 aur 1,000 USDT virtual paisa, aapke apne practice accounts se alag. Ye band haalat mein, review mode mein shuru hote hain.'],
-  'ap.setup.btn': ['Create the AutoPilot practice accounts', 'ऑटोपायलट अभ्यास खाते बनाएँ', 'AutoPilot practice accounts banao'],
+  'ap.setup.btn': ['Create practice accounts', 'अभ्यास खाते बनाएँ', 'Practice accounts banao'],
   'ap.h1': ['Virtual money only. There is no broker connection, and no real order can be placed from here.', 'केवल वर्चुअल पैसा। कोई ब्रोकर कनेक्शन नहीं, यहाँ से कोई असली ऑर्डर नहीं लग सकता।', 'Sirf virtual paisa. Koi broker connection nahi, yahan se koi real order nahi lag sakta.'],
   'ap.h2': ['It runs only while a Tradomania tab is open on this device. With every tab closed nothing watches it; stops and targets are settled from recorded prices when you come back.', 'यह तभी चलता है जब इस डिवाइस पर Tradomania का टैब खुला हो। सब टैब बंद हों तो कोई नहीं देखता; लौटने पर स्टॉप और टारगेट दर्ज भावों से निपटाए जाते हैं।', 'Ye tabhi chalta hai jab is device pe Tradomania ka tab khula ho. Sab tabs band hon to koi nahi dekhta; wapas aane pe stops aur targets recorded prices se settle hote hain.'],
   'ap.h3': ['What runs in the background is the engine\'s own public paper book, on GitHub Actions every 5 minutes in market hours. GitHub can run it late.', 'बैकग्राउंड में इंजन की अपनी सार्वजनिक पेपर बुक चलती है, बाज़ार के समय हर 5 मिनट GitHub Actions पर। GitHub इसे देर से चला सकता है।', 'Background mein engine ki apni public paper book chalti hai, market time mein har 5 minute GitHub Actions pe. GitHub ise late chala sakta hai.'],
@@ -85,7 +85,7 @@ const check = id => t('ap.c.' + id) === 'ap.c.' + id ? id : t('ap.c.' + id);
 
 export function render(v) {
   let C = null, timer = 0, offs = [];
-  v.innerHTML = `<div class="pagehead"><div><div class="eyebrow cy">${icon('pilot')} AutoPilot</div><h1>${esc(t('ap.title'))}</h1><p>${esc(t('ap.sub'))}</p></div></div><div id="apbody" class="stack section"></div>`;
+  v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('ap.title'))}</h1><p>${esc(t('ap.sub'))}</p></div></div><div id="apbody" class="stack section"></div>`;
   const body = v.querySelector('#apbody');
   const say = r => { if (r && r.error) toast(esc(t('ap.e.' + r.error) === 'ap.e.' + r.error ? r.error : t('ap.e.' + r.error)), 'warn'); };
   body.addEventListener('click', async e => {

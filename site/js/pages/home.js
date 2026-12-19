@@ -46,7 +46,6 @@ add({
   'home.ap.review': ['asks you before each trade', 'हर ट्रेड से पहले पूछता है', 'har trade se pehle poochhta hai'], 'home.ap.auto': ['places approved trades itself', 'मंज़ूर ट्रेड ख़ुद लगाता है', 'approved trades khud lagata hai'],
   'home.ap.line': ['{o} open · {c} closed · net after costs {n}', '{o} खुले · {c} बंद · लागत के बाद शुद्ध {n}', '{o} open · {c} closed · costs ke baad net {n}'], 'home.ap.pending': ['{n} proposals wait for your answer', '{n} प्रस्ताव आपके जवाब की राह देख रहे हैं', '{n} proposals aapke jawab ka wait kar rahe hain'],
   'home.ap.tab': ['Works only while a Tradomania tab is open.', 'केवल Tradomania टैब खुला रहने पर काम करता है।', 'Sirf Tradomania tab khula rehne pe kaam karta hai.'], 'home.ap.open': ['Open AutoPilot', 'ऑटोपायलट खोलें', 'AutoPilot kholo'],
-  'home.next': ['Your next step', 'आपका अगला कदम', 'Aapka agla kadam'],
   'home.next.lesson': ['Start with the first lesson: {t}', 'पहले पाठ से शुरू करें: {t}', 'Pehle lesson se shuru karo: {t}'], 'home.next.lesson.s': ['Five minutes, no money involved. It explains everything this site shows.', 'पाँच मिनट, कोई पैसा नहीं। यह साइट पर दिखी हर चीज़ समझाता है।', 'Paanch minute, koi paisa nahi. Ye site pe dikhi har cheez samjhata hai.'],
   'home.next.trade': ['Place your first practice trade', 'अपना पहला अभ्यास ट्रेड लगाएँ', 'Apna pehla practice trade lagao'], 'home.next.trade.s': ['Virtual money only. Set a stop before you buy and watch what costs do to a small move.', 'केवल वर्चुअल पैसा। ख़रीदने से पहले स्टॉप लगाएँ और देखें कि लागत छोटी चाल पर क्या असर डालती है।', 'Sirf virtual paisa. Kharidne se pehle stop lagao aur dekho costs chhoti chaal pe kya asar daalti hain.'],
   'home.next.review': ['Answer {n} AutoPilot proposals', '{n} ऑटोपायलट प्रस्तावों का जवाब दें', '{n} AutoPilot proposals ka jawab do'], 'home.next.review.s': ['Each one expires in 10 minutes if you do nothing.', 'कुछ न करने पर हर एक 10 मिनट में समाप्त होता है।', 'Kuch na karne pe har ek 10 minute mein expire hota hai.'],
@@ -190,8 +189,8 @@ function nextCard(market) {
   else if (next) { href = '#/learn/' + next.id; ic = 'learn'; title = t('home.next.learn', {t: tri(next.title)}); sub = t('home.next.learn.s', {d: done, n: LESSONS.length}); }
   else if (rs && rs.status !== 'active') { href = '#/lab'; ic = 'lab'; title = t('home.next.lab'); sub = t('home.next.lab.s'); }
   else { href = '#/intelligence'; ic = 'network'; title = t('home.engine'); sub = t('home.ideas.s'); }
-  return `<a class="card link accent-em" id="next" href="${href}" style="text-decoration:none;color:inherit"><div class="eyebrow em">${esc(t('home.next'))}</div>
-    <div class="row between" style="margin-top:6px;gap:12px;flex-wrap:nowrap"><div class="row" style="gap:12px;flex-wrap:nowrap;min-width:0">${icon(ic)}<div style="min-width:0"><b style="font-size:17px">${esc(title)}</b><div class="small muted">${esc(sub)}</div></div></div>${icon('right')}</div></a>`;
+  return `<a class="card link accent-em" id="next" href="${href}" style="text-decoration:none;color:inherit">
+    <div class="row between" style="gap:12px;flex-wrap:nowrap"><div class="row" style="gap:12px;flex-wrap:nowrap;min-width:0">${icon(ic)}<div style="min-width:0"><b style="font-size:17px">${esc(title)}</b><div class="small muted">${esc(sub)}</div></div></div>${icon('right')}</div></a>`;
 }
 // One plain sentence from the engine's replay numbers. The engine's own wording ("leans toward the
 // target") confuses beginners when the stop came first more often, so it is spelled out here.

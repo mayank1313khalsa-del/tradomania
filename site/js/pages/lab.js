@@ -33,7 +33,7 @@ add({
 let LAB = null;
 export function render(v) {
   let market = 'india', chart = null;
-  v.innerHTML = `<div class="pagehead"><div><div class="eyebrow cy">${icon('lab')} ${esc(t('nav.lab'))}</div><h1>${esc(t('lab.title'))}</h1><p>${esc(t('lab.sub'))}</p></div></div><div id="lbody" class="stack section"><div class="card">${esc(t('c.loading'))}</div></div>`;
+  v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('lab.title'))}</h1><p>${esc(t('lab.sub'))}</p></div></div><div id="lbody" class="stack section"><div class="card">${esc(t('c.loading'))}</div></div>`;
   const body = v.querySelector('#lbody');
   const load = LAB ? Promise.resolve(LAB) : fetch(dataUrl('lab.json') + '?t=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
   load.then(j => { LAB = j; draw(); });

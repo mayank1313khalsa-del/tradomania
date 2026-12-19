@@ -35,7 +35,7 @@ export function render(v, [sym]) {
   if (sym) return detail(v, decodeURIComponent(sym));
   let filter = 'all', sort = 'movers', q = '';
   const offs = [];
-  v.innerHTML = `<div class="pagehead"><div><div class="eyebrow">${esc(t('nav.discover'))}</div><h1>${esc(t('disc.title'))}</h1><p>${esc(t('disc.sub'))}</p></div></div>
+  v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('disc.title'))}</h1><p>${esc(t('disc.sub'))}</p></div></div>
     <div class="stack" style="gap:12px"><div class="inputwrap">${icon('search')}<input class="input" id="dq" placeholder="${esc(t('pick.ph'))}" autocomplete="off" aria-label="${esc(t('c.search'))}"></div>
     <div class="row between">${seg('df', [['all', t('disc.all')], ['stock', t('disc.stocks')], ['index', t('disc.indices')], ['crypto', t('disc.crypto')], ['demo', t('disc.demo')]], filter)}
     <label class="row small muted" style="gap:8px">${esc(t('disc.sort'))}<select class="input" id="ds" style="min-height:38px;width:auto;font-size:14px"><option value="movers">${esc(t('disc.movers'))}</option><option value="gainers">${esc(t('disc.gainers'))}</option><option value="losers">${esc(t('disc.losers'))}</option><option value="name">${esc(t('disc.name'))}</option></select></label></div></div>

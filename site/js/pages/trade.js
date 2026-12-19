@@ -130,7 +130,7 @@ export function render(v, [mArg, symArg]) {
   T.sym = symFromUrl || T.sym;
   let curve = null, histTab = 'trades', offs = [], pvTimer = null, posTimer = null;
   const acc = () => PC.account(market);
-  v.innerHTML = `<div class="pagehead"><div><div class="eyebrow em">${esc(t('nav.trade'))}</div><h1>${esc(t('tr.title'))}</h1><p>${esc(t('tr.sub'))}</p></div>
+  v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('tr.title'))}</h1><p>${esc(t('tr.sub'))}</p></div>
       ${seg('acc', PC.MARKETS.map(m => [m, esc(t('tr.acc.' + m))]), market, 'full')}</div>
     <div id="banners" class="stack" style="gap:8px"></div>
     <div class="cols wide-left section">
@@ -257,7 +257,7 @@ export function render(v, [mArg, symArg]) {
     else if (T.product === 'spot') T.product = 'intraday';
     $('#ticket').innerHTML = `<div class="cardhead"><h3>${icon('trade')} ${esc(t('tr.ticket'))}</h3><span class="tag em">${esc(t('c.paperTag'))}</span></div>
       ${T.fromPlan ? `<div class="banner vi small" style="margin-bottom:10px">${icon('ai')}<div>${esc(t('tr.fromPlan', {s: T.sym}))}${T.plan?.waitFor ? '<br>' + esc(t('tr.waitFor', {p: fmtPx(T.plan.waitFor, market)})) : ''}</div></div>` : ''}
-      <button class="btnrow card flat tight" id="tsym" style="width:100%;display:flex;gap:12px;align-items:center;text-align:left">${symBadge(row)}<div class="grow"><b>${esc(row.name || row.sym)}</b><div class="small faint">${esc(row.sym)}<span id="theld">${held ? ' · ' + esc(t('tr.held')) + ' ' + qtyFmt(held.qty, qd(market)) : ''}</span></div></div><span class="small cy">${esc(t('tr.choose'))} ${icon('chevron')}</span></button>
+      <button class="btnrow pick" id="tsym" style="width:100%;display:flex;gap:12px;align-items:center;text-align:left">${symBadge(row)}<div class="grow"><b>${esc(row.name || row.sym)}</b><div class="small faint">${esc(row.sym)}<span id="theld">${held ? ' · ' + esc(t('tr.held')) + ' ' + qtyFmt(held.qty, qd(market)) : ''}</span></div></div><span class="small cy">${esc(t('tr.choose'))} ${icon('chevron')}</span></button>
       <div id="tq" class="row between" style="margin:10px 2px" aria-live="polite"></div>
       ${seg('side', [['buy', t('tr.buy')], ['sell', t('tr.sell')]], T.side, 'full buy')}
       <div class="row" style="gap:8px;margin-top:10px">${seg('otype', [['market', t('tr.market')], ['limit', t('tr.limit')]], T.type, 'full')}</div>

@@ -93,7 +93,7 @@ such as "Delayed, 25 h ago".
 - Emoji used as icons (twelve lessons, nine badges, the onboarding choices, a flag in the market
   switch): line icons from the site's own set, five of them new in the same style, all at a 1.5 stroke.
 - The greeting headline "Good afternoon": the day, in IST. The quiz's "Right!": "Right".
-- Pills everywhere: radius by size (tags 6, controls 8, tiles 12, cards 16, panels 20).
+- Pills everywhere: radius by size (tags 6, controls 8 to 10, tiles 12, cards 16, panels 20).
 - Cards lifting on hover, scaling nav icons, a toast with an overshoot, `transition: all`: colour and
   border changes on one ease curve, with the properties named.
 - Shadows under dark cards: hairlines only (a small neutral shadow in the light theme). The floating
@@ -102,5 +102,85 @@ such as "Delayed, 25 h ago".
 **Kept.** The layout, every section and its order, the content, and the brief's palette (navy,
 graphite, emerald, cyan, violet, amber, red), now used one hue at a time. No images were generated
 and no story video was made.
+
+## Hallmark in Tradomania
+
+Hallmark (skill version 2.0.0, by Together AI) was used for what the brief named it for, identity
+and critique: its `audit` and its polish depth on the site as it stands. Its own rules say an
+existing design is changed only when the user names Hallmark, and then a polish fixes only what a
+gate names, without moving sections, re-picking a theme or swapping the navigation. No theme was
+dealt, no page was built and no picture was generated: the brief keeps the existing palette.
+Tradomania is an app, a tool someone works in, so the gates written for marketing pages (hero,
+fold, words per screen, section rhythm, stock photos) do not apply.
+
+**How it was checked.** All 11 screens in the browser (desktop and 375 px, dark and light), the
+stylesheet and every page module, against Hallmark's floor and reflex gates. Its linter, sloplint,
+needs Node, which this Mac does not have, so the floor was checked by hand and from the rendered
+pages; there is no automated render report. Its fresh-context review needs a separate reviewer
+session, which was not started; the review was done here.
+
+**Fixed.** The gate number is Hallmark's.
+
+- 54, the eyebrow: every page head repeated its menu label above the page title ("Discover" over
+  "Discover"). The labels are gone. The analysis picker's figurative title "Watch an analysis
+  happen" gave way to the plain "Market analysis". The two labels inside the Time Machine are now
+  real headings, the quiz count is a live status line, and Home's "Your next step" label went,
+  since the card's title is the step.
+- 4, a box inside a card: the rule evidence tiles on the Intelligence Centre are rows split by a
+  hairline, the stage network no longer sits inside an outer card, and the symbol picker on Paper
+  Trading is drawn as a control.
+- 63, lists joined with middle dots: 33 strings now use commas, or semicolons where the items
+  hold commas. The header status uses hairlines between its parts. A single dot in a caption such
+  as "INDUSINDBK · Banks" is allowed and stays.
+- 40 and 41, contrast: three inks failed WCAG AA. Pressed Sell (white on bright red, 3.7:1) and
+  pressed Explain simply (white on violet, 2.7:1) use a dark ink in the dark theme (5.0:1 and
+  6.6:1); the light theme keeps white, which passes there. The run log's grey timestamps went from
+  4.2:1 to 5.9:1.
+- 48, colour literals: 52 colours written outside the token blocks are tokens now (hue lines and
+  edges, shadows, scrims, the switch knob, the run log).
+- 29, glow: finished pipeline steps lost a coloured glow.
+- 10a, layout animation: the pipeline wire and the step meter animated height and width; they
+  move by transform now. The odds bar no longer animates; it appears at its values.
+- 12, overshoot: switches no longer spring past their end.
+- 39a, disabled controls: a disabled button shows a not-allowed cursor and ignores hover and press.
+- 34, sideways scroll: `overflow-x: clip` on `html` as well as `body`.
+- 64, mono as costume: the Hairline figure's read-out is a label, so it uses the body face.
+- 75, small text: three places at 10 to 10.5 px are 11 px now.
+- 49a, wrapping button: the AutoPilot setup button wrapped on phones; it says "Create practice
+  accounts" and fits.
+- Found on the way, not a gate: Settings still said "Tradomania 2.0". It says 3.0.
+
+**Changed lines, before and after.**
+
+| Before | After |
+| --- | --- |
+| "Discover" above "Discover" (and the same on nine other pages) | the page title alone |
+| Watch an analysis happen | Market analysis |
+| Check yourself · Question 1 of 3 | Check yourself: Question 1 of 3 |
+| 97 symbols · 4,40,397 completed 5-minute bars · 23,006 daily bars | 97 symbols, 4,40,397 completed 5-minute bars, 23,006 daily bars |
+| 2 of 3 trend checks up · RSI 66 · daily range 2.7%. | 2 of 3 trend checks up, RSI 66, daily range 2.7%. |
+| Data period ... · 39 complete sessions · seed 19 · 20,000 replays · 0.20 s | the same with commas |
+| INDUSINDBK · watching · Market closed | INDUSINDBK, watching. Market closed |
+| Verdict: Below break-even in replays · Of replays that hit ... | Verdict: Below break-even in replays. Of replays that hit ... |
+| 0 lines · hash chain intact · head ... | 0 lines, hash chain intact, head ... |
+| site 3.0 · engine 3.0.0 · calc ... · strategy ... | the same with commas |
+| 4 h ago · took 77 s | 4 h ago, took 77 s |
+| Tradomania 2.0 · engine run ... | Tradomania 3.0, engine run ... |
+| Create the AutoPilot practice accounts | Create practice accounts |
+| NSE closed · 5:20 pm IST · Crypto live | the same parts, split by hairlines |
+
+The other stage results on the Intelligence Centre changed the same way, dots to commas, and the
+Hindi and Hinglish versions of each line changed with the English.
+
+**Dismissed, with the reason.**
+
+- 63, status dots: the dots in the header mark live state (NSE open or closed, the crypto feed
+  live or offline), one dot per state, which the gate allows.
+- 18, moving content: the guided analysis moves only after the user starts it, and Full speed
+  finishes it at once.
+- 69, a fact repeated: the analysis repeats the entry price in several steps because each step
+  states the input it used.
+
+The check is recorded in Hallmark's stamp at the top of `site/css/app.css`.
 
 (Filled in as each phase lands: where each plugin was used and why.)
