@@ -24,9 +24,11 @@ export function money(v, cur = 'INR', opts = {}) {
   return cur === 'USDT' ? `${sign}${body} USDT` : `${sign}${s}${body}`;
 }
 export const price = (v, cur) => money(v, cur);
-export const num = (v, d = 0) => v == null || !Number.isFinite(+v) ? '–' : (+v).toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d});
+// Indian digit grouping (4,40,397) with a true minus sign, and never "-0" for a value that rounds to zero.
+const inGroup = (v, lo, hi) => { const n = +v, zero = Math.abs(n) < 0.5 * 10 ** -hi; return (n < 0 && !zero ? '−' : '') + (zero ? 0 : Math.abs(n)).toLocaleString('en-IN', {minimumFractionDigits: lo, maximumFractionDigits: hi}); };
+export const num = (v, d = 0) => v == null || !Number.isFinite(+v) ? '–' : inGroup(v, d, d);
 /** A quantity: up to d decimals, no trailing zeros (0.002, not 0.002000). */
-export const qtyFmt = (v, d = 0) => v == null || !Number.isFinite(+v) ? '–' : (+v).toLocaleString('en-IN', {minimumFractionDigits: 0, maximumFractionDigits: d});
+export const qtyFmt = (v, d = 0) => v == null || !Number.isFinite(+v) ? '–' : inGroup(v, 0, d);
 export const pct = (v, d = 2, sign = true) => { if (v == null || !Number.isFinite(+v)) return '–'; const x = +(+v).toFixed(d); return (sign ? (x > 0 ? '+' : x < 0 ? '−' : '') : (x < 0 ? '−' : '')) + Math.abs(x).toFixed(d) + '%'; };   // never "−0.00%"
 export const signed = (v, d = 2) => { if (v == null || !Number.isFinite(+v)) return '–'; const x = +(+v).toFixed(d); return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d); };
 /** An R multiple with its sign, never "−0.00R". */
@@ -34,7 +36,8 @@ export const fmtR = (v, d = 2) => { if (v == null || !Number.isFinite(+v)) retur
 export const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
 export const short = n => { const a = Math.abs(n); return a >= 1e7 ? (n / 1e7).toFixed(a >= 1e8 ? 0 : 1) + ' Cr' : a >= 1e5 ? (n / 1e5).toFixed(a >= 1e6 ? 0 : 1) + ' L' : a >= 1e3 ? (n / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'K' : String(Math.round(n)); };
 export const shortIntl = n => { const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : a >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(Math.round(n)); };
-export const hm = m => { const h = Math.floor(m / 60) % 24, mm = Math.round(m % 60); return (h % 12 || 12) + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+// minutes after midnight as a 12-hour clock time; rounds to the minute first, so 59.7 is 1:00 AM, never 12:60 AM
+export const hm = m => { const x = ((Math.round(m) % 1440) + 1440) % 1440, h = Math.floor(x / 60), mm = x % 60; return (h % 12 || 12) + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
 export const toMin = s => { const [h, m] = String(s || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
 export const ago = (ms, t) => {
   const s = Math.max(0, Math.round(ms / 1000));
