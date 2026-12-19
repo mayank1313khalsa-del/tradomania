@@ -18,7 +18,7 @@ const ROUTES = {
 // The eight sections, then Settings and System health. On phones the first four sit in the tab bar and the
 // rest open from More; on wider screens every one is in the side bar. [route, icon, label, on the phone bar]
 const NAV = [['home', 'home', 'nav.home', 1], ['discover', 'discover', 'nav.discover', 1], ['intelligence', 'network', 'nav.intelligence', 1], ['autopilot', 'pilot', 'nav.autopilot', 0],
-  ['trade', 'trade', 'nav.trade', 1], ['lab', 'lab', 'nav.lab', 0], ['portfolio', 'portfolio', 'nav.portfolio', 0], ['learn', 'learn', 'nav.learn', 0]];
+  ['trade', 'trade', 'nav.trade', 1, 'nav.trade.s'], ['lab', 'lab', 'nav.lab', 0], ['portfolio', 'portfolio', 'nav.portfolio', 0], ['learn', 'learn', 'nav.learn', 0]];
 const NAV2 = [['settings', 'settings', 'nav.settings'], ['health', 'pulse', 'nav.health']];
 const NAV_OF = {analysis: 'intelligence'};   // a page that belongs to a section shown under another name
 // links from the old site and from 2.0 keep working
@@ -52,7 +52,7 @@ function shell() {
       <button class="iconbtn" id="themebtn" aria-label="Theme">${icon(s.theme === 'light' ? 'moon' : 'sun')}</button>
       <a class="iconbtn" href="#/settings" aria-label="${esc(t('nav.settings'))}">${icon('settings')}</a>
     </header>
-    <nav class="tabbar" aria-label="Main">${NAV.map(([r, ic, k, ph]) => `<a href="#/${r}" data-r="${r}" class="${ph ? '' : 'wide'}">${icon(ic)}<span>${esc(t(k))}</span></a>`).join('')}
+    <nav class="tabbar" aria-label="Main">${NAV.map(([r, ic, k, ph, sk]) => `<a href="#/${r}" data-r="${r}" class="${ph ? '' : 'wide'}">${icon(ic)}${sk ? `<span class="full">${esc(t(k))}</span><span class="short">${esc(t(sk))}</span>` : `<span>${esc(t(k))}</span>`}</a>`).join('')}
       <span class="navsep wide" role="separator"></span>${NAV2.map(([r, ic, k]) => `<a href="#/${r}" data-r="${r}" class="wide">${icon(ic)}<span>${esc(t(k))}</span></a>`).join('')}
       <button type="button" class="morebtn" id="morebtn" aria-haspopup="dialog">${icon('more')}<span>${esc(t('nav.more'))}</span></button></nav>
     <main id="view" tabindex="-1"></main>

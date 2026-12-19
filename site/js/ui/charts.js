@@ -13,12 +13,12 @@ class Base {
     this.el = el; el.classList.add('chart');
     el.innerHTML = '<canvas></canvas><div class="tip" role="status"></div>';
     this.cv = el.querySelector('canvas'); this.tip = el.querySelector('.tip'); this.g = this.cv.getContext('2d');
-    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(el);
+    this.ro = new ResizeObserver(() => { cancelAnimationFrame(this.rz); this.rz = requestAnimationFrame(() => this.resize()); }); this.ro.observe(el);   // next frame: no resize loop
     this.p = null; this.raf = 0; this.k = 1;
   }
   resize() { const r = this.el.getBoundingClientRect(), d = devicePixelRatio || 1; if (!r.width) return; this.w = r.width; this.h = r.height; this.cv.width = r.width * d; this.cv.height = r.height * d; this.g.setTransform(d, 0, 0, d, 0, 0); this.draw(); }
   animateIn(ms = 900) { if (reduced()) { this.k = 1; this.draw(); return; } const t0 = performance.now(); cancelAnimationFrame(this.raf); const step = t => { this.k = Math.min(1, (t - t0) / ms); this.k = 1 - (1 - this.k) ** 3; this.draw(); if (this.k < 1) this.raf = requestAnimationFrame(step); }; this.k = 0; this.raf = requestAnimationFrame(step); }
-  destroy() { this.ro.disconnect(); cancelAnimationFrame(this.raf); }
+  destroy() { this.ro.disconnect(); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.rz); }
   showTip(html, x, y) { this.tip.innerHTML = html; this.tip.classList.add('on'); const tw = this.tip.offsetWidth, th = this.tip.offsetHeight; this.tip.style.left = Math.min(Math.max(4, x + 12), this.w - tw - 4) + 'px'; this.tip.style.top = Math.max(4, Math.min(y - th - 10, this.h - th - 4)) + 'px'; }
   hideTip() { this.tip.classList.remove('on'); }
 }

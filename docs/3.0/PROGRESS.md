@@ -62,8 +62,9 @@ outside), **experimental** (built, kept apart from the live engine until it has 
 
 ## Phase H: tests and browser journeys
 
-- [ ] 100,000+ generated cases
-- [ ] Browser journeys at 320, 375, 390, 430, 768, 1024, 1440, 1920 px
+- [x] 100,000+ generated cases (102,691 cases, 1,262,148 checks, 0 failed)
+- [x] Browser journeys at 320, 375, 390, 430, 768, 1024, 1440, 1920 px (13 screens each; Hindi at 320)
+- [x] Release-stamped copy served locally: boots, Hairline figure draws, analysis worker loads stamped, no errors
 
 ## Phase I: baseline vs upgraded comparison
 
@@ -94,3 +95,8 @@ outside), **experimental** (built, kept apart from the live engine until it has 
   audit then fixed repeated page labels, boxes inside boxes, dot-joined lists, three inks below
   WCAG AA, colours written outside the tokens, and layout animation. Every change and every line
   of copy that changed is listed in docs/3.0/PLUGINS.md.
+- 19 Dec 2026: phase H. Two new generated suites (number formats, design tokens) found a "-0"
+  display and a 12:60 AM clock edge, both fixed. Browser journeys over 13 screens at eight widths
+  found the phone tab label "Paper Trading" and three buttons wrapping, a crowded tablet header and
+  a chart resize loop; fixed (short "Paper" label on the phone bar, shorter button copy, the header
+  status shows from 1024 px, chart resizes wait a frame). Every width then came back clean.

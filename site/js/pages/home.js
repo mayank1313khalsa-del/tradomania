@@ -14,7 +14,7 @@ import {LESSONS, learnState} from '../content/lessons.js';
 import {summary as apSummary} from '../core/autopilot.js';
 
 add({
-  'home.cta': ['Begin a market analysis', 'बाज़ार का विश्लेषण शुरू करें', 'Market analysis shuru karo'],
+  'home.cta': ['Start an analysis', 'विश्लेषण शुरू करें', 'Analysis shuru karo'],
   'home.cta.s': ['Pick any stock or coin. Watch 11 real checks run, step by step, with every number explained.', 'कोई भी शेयर या कॉइन चुनें। 11 असली जाँचें कदम-दर-कदम चलती देखें, हर अंक की व्याख्या के साथ।', 'Koi bhi stock ya coin chuno. 11 real checks step-by-step chalte dekho, har number explain hoga.'],
   'home.wallet': ['Your practice wallet', 'आपका अभ्यास वॉलेट', 'Aapka practice wallet'],
   'home.today': ['Today', 'आज', 'Aaj'], 'home.openTrade': ['Open paper trading', 'पेपर ट्रेडिंग खोलें', 'Paper trading kholo'],

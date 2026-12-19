@@ -113,7 +113,7 @@ export function render(v) {
     if (!C) { body.innerHTML = `<div class="card">${esc(t('c.loading') === 'c.loading' ? 'Loading…' : t('c.loading'))}</div>`; return; }
     const honest = `<div class="card flat"><ul class="list small" style="margin:0;padding-left:18px">${['h1', 'h2', 'h3', 'h4', 'h5'].map(k => `<li>${esc(t('ap.' + k))}</li>`).join('')}</ul></div>`;
     if (!p) {
-      body.innerHTML = `<div class="card accent-em"><h3>${icon('pilot')} ${esc(t('ap.setup.title'))}</h3><p class="muted">${esc(t('ap.setup.note'))}</p><button class="btn primary" data-ap="setup">${icon('plus')}${esc(t('ap.setup.btn'))}</button></div>${honest}`;
+      body.innerHTML = `<div class="card accent-em"><h3>${icon('pilot')} ${esc(t('ap.setup.title'))}</h3><p class="muted">${esc(t('ap.setup.note'))}</p><button class="btn primary" data-ap="setup">${esc(t('ap.setup.btn'))}</button></div>${honest}`;
       return;
     }
     const S = AP.summary(p, C.marksOf), st = p.status;

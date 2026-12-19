@@ -30,7 +30,7 @@ add({
   'nav.home': ['Home', 'होम', 'Home'],
   'nav.discover': ['Discover', 'खोजें', 'Discover'],
   'nav.analysis': ['Market analysis', 'बाज़ार विश्लेषण', 'Market analysis'],
-  'nav.trade': ['Paper Trading', 'पेपर ट्रेडिंग', 'Paper Trading'],
+  'nav.trade': ['Paper Trading', 'पेपर ट्रेडिंग', 'Paper Trading'], 'nav.trade.s': ['Paper', 'पेपर', 'Paper'],
   'nav.learn': ['Academy', 'अकादमी', 'Academy'],
   'nav.intelligence': ['Intelligence', 'इंटेलिजेंस', 'Intelligence'],
   'nav.portfolio': ['Portfolio', 'पोर्टफ़ोलियो', 'Portfolio'],
