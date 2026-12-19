@@ -24,8 +24,17 @@ What runs (`scripts/engine.py`, every 5 minutes in NSE hours, hourly otherwise):
 | 10 | Analyst | trend, RSI, returns, 52-week range, daily range from a year of daily bars |
 | 11 | Big money | volume versus the same time of day on past sessions (stands in for the US-only Pelosi desk) |
 
-The browser adds live crypto prices (Binance) and a planner that runs the Time
-Machine for any symbol you pick. Edit `scripts/universe.json` to change the list.
+The site (version 2.0, in `site/`) is built for first-time investors: a guided
+setup, Beginner and Advanced modes, an 11-step analysis that shows its evidence,
+personal paper trading with live crypto prices and delayed NSE prices, a
+12-lesson academy in English, Hindi and Hinglish, and a results dashboard that
+never hides losses. The 1.x page is kept at `/legacy/`. Edit
+`scripts/universe.json` to change the list.
+
+- [docs/TESTING.md](docs/TESTING.md): what was tested, with screenshots
+- [docs/LIMITATIONS.md](docs/LIMITATIONS.md): what it cannot do, and running costs
+- [docs/DEPLOY.md](docs/DEPLOY.md): how it is published, and how to roll back
+- [docs/BACKEND.md](docs/BACKEND.md): optional cloud accounts on Supabase
 
 A simulation is not a prediction, and the paper portfolio is simulated. Free,
 delayed Yahoo data. Educational only. Not investment advice. Not a
