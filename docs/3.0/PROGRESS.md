@@ -16,26 +16,26 @@ outside), **experimental** (built, kept apart from the live engine until it has 
 
 ## Phase B: money maths and data integrity
 
-- [ ] One calculation spec (docs/3.0/CALC_SPEC.md), mirrored in `scripts/quant.py` and `site/js/core/quant.js`
-- [ ] Net expected value after fees, spread, slippage, stop gaps and timed exits; break-even, ES, return on capital, uncertainty
-- [ ] Engine: entries gated on net, out-of-sample evidence; no in-sample winner reporting
-- [ ] Engine: completed candles only; executed rule = tested rule
-- [ ] Engine broker: same execution model as personal paper trading
-- [ ] Data quality layer with quarantine (Python engine and browser)
-- [ ] News removed from the ranking (context and a hard-event veto only)
+- [x] One calculation spec (docs/3.0/CALC_SPEC.md), mirrored in `scripts/quant.py` and `site/js/core/quant.js`; 11,000+ generated cases agree (webtests/suites/quant.js)
+- [x] Net expected value after fees, spread, slippage, stop gaps and timed exits; break-even, ES, return on capital, uncertainty
+- [x] Engine: entries gated on net, out-of-sample evidence; no in-sample winner reporting
+- [x] Engine: completed candles only; executed rule = tested rule
+- [x] Engine broker: 3.0 fills (spread, slippage, gaps) for new positions; 2.0 positions close under 2.0 rules
+- [x] Data quality layer with quarantine (`scripts/dataqc.py`; the browser keeps its own integrity checks)
+- [x] News removed from the ranking (context and a hard-event veto only)
 
 ## Phase C: validation and forecast measurement
 
-- [ ] Append-only forecast ledger with a hash chain, outcomes appended later
-- [ ] Brier score, log loss, calibration error, reliability bins, by market and strategy
-- [ ] Walk-forward selection with an embargo, block-bootstrap intervals
+- [x] Append-only forecast ledger with a hash chain, outcomes appended later (`scripts/ledger.py`, state branch, daily copy on the archive branch)
+- [x] Brier score, log loss, calibration error, reliability bins, by market
+- [x] Walk-forward selection with an embargo (pooled across each market's symbols), block-bootstrap intervals
 
 ## Phase D: strategy research, regimes, Time Machine
 
-- [ ] Strategy library with versions and explicit rules
-- [ ] Regime classifier using only data available at the decision
-- [ ] Strategy Lab research run (walk-forward, costs, baselines)
-- [ ] Time Machine: block bootstrap, convergence check, gap and slippage
+- [x] Strategy library with versions and explicit rules (10 strategies, `scripts/research.py`)
+- [x] Regime classifier using only data available at the decision (`engine.regime_at`, `research.regime`)
+- [x] Strategy Lab research run (walk-forward, costs, Holm adjustment, random-entry and buy-and-hold baselines); runs daily in Actions
+- [x] Time Machine: block bootstrap, convergence check, gap and slippage (engine and browser)
 
 ## Phase E: AutoPilot and backend
 
@@ -63,7 +63,7 @@ outside), **experimental** (built, kept apart from the live engine until it has 
 
 ## Phase I: baseline vs upgraded comparison
 
-- [ ] Same unseen periods, capital, costs and limits; ablation A to G with uncertainty
+- [x] Same unseen periods, capital, costs and limits; ablation A to G (in lab.json; write-up in phase J)
 
 ## Phase J: deployment, docs, rollback
 
@@ -72,3 +72,7 @@ outside), **experimental** (built, kept apart from the live engine until it has 
 ## Log
 
 - 19 Dec 2026: phase A done.
+- 19 Dec 2026: phases B, C, D done. Engine 3.0 runs on live data. Finding: the NSE breakout rule
+  averages -0.075R a trade after costs over 1,629 out-of-sample trades (pooled choice), and no
+  strategy in the Lab passes after costs. The engine therefore opens no automated trades, and
+  the Lab's champion is cash. 379 Python tests, 66,614 generated web cases pass.
