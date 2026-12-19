@@ -1,10 +1,23 @@
 // The storage adapter service.js expects, on Supabase's database (service role: server side only).
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
+// Projects on the older API keys get SUPABASE_SERVICE_ROLE_KEY; newer ones get SUPABASE_SECRET_KEYS
+// (a JSON object whose "default" entry is the secret key). Either one works here.
+function serviceKey(): string {
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacy) return legacy;
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    return keys.default ?? Object.values(keys)[0] ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export function serviceClient(): SupabaseClient {
-  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const key = serviceKey();
+  if (!key) throw new Error("No service key: neither SUPABASE_SERVICE_ROLE_KEY nor SUPABASE_SECRET_KEYS is set");
+  return createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();

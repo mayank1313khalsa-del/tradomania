@@ -1,6 +1,6 @@
 // Canvas charts: interactive candlesticks with draggable plan lines, area lines, the
 // Time Machine fan, histograms and the equity curve. Theme-aware, DPR-sharp, touch-friendly.
-import {money, hm, esc, dp} from '../core/util.js';
+import {money, hm, esc, dp, num} from '../core/util.js';
 import {reduced} from './dom.js';
 
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -45,7 +45,7 @@ export class Candles extends Base {
     // grid
     g.strokeStyle = C.line; g.lineWidth = 1; g.font = FONT; g.fillStyle = C.text3;
     for (let i = 0; i <= 4; i++) { const v = s.lo + (s.hi - s.lo) * i / 4, y = s.Y(v); g.beginPath(); g.moveTo(0, y); g.lineTo(this.w - s.padR, y); g.stroke(); g.fillText(fmtP(v), this.w - s.padR + 6, y + 4); }
-    if (OR) { g.fillStyle = alpha(C.cy, .08); g.fillRect(0, s.Y(OR.hi), this.w - s.padR, s.Y(OR.lo) - s.Y(OR.hi)); g.fillStyle = C.cy; g.fillText(this.o.orLabel || 'Opening range', 6, s.Y(OR.hi) - 5); }
+    if (OR) { g.fillStyle = alpha(C.cy, .08); g.fillRect(0, s.Y(OR.hi), this.w - s.padR, s.Y(OR.lo) - s.Y(OR.hi)); const ol = this.o.orLabel || 'Opening range', ow = g.measureText(ol).width; g.fillStyle = alpha(C.bg2, .82); g.fillRect(2, s.Y(OR.hi) - 17, ow + 8, 15); g.fillStyle = C.cy; g.fillText(ol, 6, s.Y(OR.hi) - 5); }
     // volume
     if (vols && vols.length) { const mv = Math.max(...vols) || 1; g.fillStyle = alpha(C.text3, .25); bars.forEach((b, i) => { const h = vols[i] / mv * (this.h * .16); g.fillRect(s.X(i) - s.cw * .35, this.h - s.padB - h, Math.max(1, s.cw * .7), h); }); }
     const show = Math.ceil(bars.length * this.k);
@@ -64,7 +64,12 @@ export class Candles extends Base {
       const txt = fmtP(l.v); g.font = '600 11.5px Inter, system-ui'; const tw = Math.min(g.measureText(txt).width + 12, s.padR - 2);
       g.fillStyle = col; roundRect(g, this.w - tw - 1, y - 10, tw, 20, 6); g.fill();
       g.fillStyle = l.color === 'text' ? C.bg2 : '#04101a'; g.fillText(txt, this.w - tw + 5, y + 4);
-      if (l.label) { g.font = '600 11px Inter, system-ui'; g.fillStyle = col; g.textAlign = 'right'; g.fillText(l.label, this.w - s.padR - (l.drag ? 26 : 6), y - 5); g.textAlign = 'left'; }
+      if (l.label) {   // on a soft backing so candles behind it do not hide the words
+        g.font = '600 11px Inter, system-ui'; g.textAlign = 'right';
+        const lx = this.w - s.padR - (l.drag ? 26 : 6), tw = g.measureText(l.label).width;
+        g.fillStyle = alpha(C.bg2, .82); g.fillRect(lx - tw - 4, y - 17, tw + 8, 15);
+        g.fillStyle = col; g.fillText(l.label, lx, y - 5); g.textAlign = 'left';
+      }
       g.font = FONT;
       if (l.drag) { g.fillStyle = col; g.beginPath(); g.arc(this.w - s.padR - 14, y, 6, 0, 7); g.fill(); g.strokeStyle = C.bg2; g.lineWidth = 2; g.stroke(); }
     }
@@ -73,7 +78,7 @@ export class Candles extends Base {
     g.fillStyle = C.text3; g.font = FONT;
     if (times.length) { g.fillText(hm(times[0]), 2, this.h - 6); g.textAlign = 'right'; g.fillText(hm(times[times.length - 1] + 5), this.w - s.padR, this.h - 6); g.textAlign = 'left'; }
     if (this.cross != null && this.cross < bars.length) { const x = s.X(this.cross); g.strokeStyle = C.line2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, this.h - s.padB); g.stroke(); }
-    function fmtP(v) { return money(v, cur === 'USDT' ? 'USD' : cur || 'INR', {d: dp(v)}).replace('$', cur === 'USDT' ? '' : '$'); }
+    function fmtP(v) { if (cur === 'PTS') return num(v, 2); return money(v, cur === 'USDT' ? 'USD' : cur || 'INR', {d: dp(v)}).replace('$', cur === 'USDT' ? '' : '$'); }
   }
   bind() {
     const cv = this.cv; let drag = null;

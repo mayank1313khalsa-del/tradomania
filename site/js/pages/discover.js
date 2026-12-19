@@ -6,7 +6,7 @@ import {esc, pct, cls, num, short, shortIntl, ago} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {seg, onSeg, info, empty, skel} from '../ui/dom.js';
 import {Candles} from '../ui/charts.js';
-import {symRow, onRowClick, bindLive, fmtPx, quoteLabel, quoteDot, marketOf, symBadge} from '../ui/common.js';
+import {symRow, onRowClick, bindLive, fmtPx, fmtLevel, quoteLabel, quoteDot, marketOf, symBadge} from '../ui/common.js';
 import {nseStatus, fmtIST} from '../core/clock.js';
 
 add({
@@ -64,7 +64,7 @@ function detail(v, sym) {
   const ql = quoteLabel(sym);
   v.innerHTML = `<a class="linkbtn" href="#/discover">${icon('left')}${esc(t('disc.back'))}</a>
   <div class="pagehead" style="margin-top:8px"><div class="row" style="gap:14px">${symBadge(row)}<div><h1 style="font-size:clamp(24px,5vw,32px)">${esc(row.name || sym)}</h1><div class="small muted">${esc(sym)} · ${esc(row.sector || t('kind.' + row.kind))}</div></div></div>
-    <div class="right"><div class="big" data-px="${esc(sym)}">${q ? fmtPx(q.price, m) : '–'}</div><div class="num ${cls(c)}" data-chg="${esc(sym)}">${c != null ? pct(c) : ''}</div><div class="small faint" data-qlabel="${esc(sym)}">${quoteDot(ql.kind)}${esc(ql.text)}</div></div></div>
+    <div class="right"><div class="big" data-px="${esc(sym)}">${q ? fmtLevel(q.price, row) : '–'}</div><div class="num ${cls(c)}" data-chg="${esc(sym)}">${c != null ? pct(c) : ''}</div><div class="small faint" data-qlabel="${esc(sym)}">${quoteDot(ql.kind)}${esc(ql.text)}</div></div></div>
   ${row.kind === 'demo' ? `<div class="banner vi">${icon('info')}<div>${esc(t('disc.fictional'))}</div></div>` : ''}
   <div class="row" style="margin:14px 0">${row.kind !== 'index' && row.kind !== 'demo' ? `<a class="btn ai" href="#/analysis/${encodeURIComponent(sym)}">${icon('ai')}${esc(t('disc.analyse'))}</a>` : ''}${row.kind !== 'index' ? `<a class="btn primary" href="#/trade/${m}/${encodeURIComponent(sym)}">${icon('trade')}${esc(t('disc.practise'))}</a>` : ''}</div>
   <div class="cols wide-left"><div class="stack">
@@ -72,7 +72,7 @@ function detail(v, sym) {
     ${pick ? `<div class="card accent-vi"><div class="cardhead"><h3>${icon('engine')} ${esc(t('disc.engine'))}</h3><span class="tag vi">${esc(t('home.scoreTag', {s: Math.round(pick.score)}))}</span></div><ul style="margin:0;padding-left:18px" class="small">${pick.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><p class="small faint" style="margin:8px 0 0">${esc(t('score.note'))} ${info('score')}</p></div>` : ''}
   </div><div class="stack">
     ${an || row.high ? `<div class="card"><div class="cardhead"><h3>${icon('data')} ${esc(t('disc.facts'))}</h3></div><dl class="kv">
-      ${row.high ? `<dt>${esc(t('disc.dayRange'))}</dt><dd>${fmtPx(row.low, m)} – ${fmtPx(row.high, m)}</dd>` : ''}
+      ${row.high ? `<dt>${esc(t('disc.dayRange'))}</dt><dd>${fmtLevel(row.low, row)} – ${fmtLevel(row.high, row)}</dd>` : ''}
       ${an ? `<dt>${esc(t('disc.yearRange'))}</dt><dd>${fmtPx(an.lo52, m)} – ${fmtPx(an.hi52, m)}</dd>
       <dt>RSI (14) ${info('rsi')}</dt><dd>${num(an.rsi, 0)}</dd><dt>ATR % ${info('atr')}</dt><dd>${num(an.atr_pct, 2)}%</dd>
       <dt>${esc(t('disc.trend'))} ${info('sma')}</dt><dd>${an.trend}/3</dd>
@@ -86,7 +86,7 @@ function detail(v, sym) {
   (async () => {
     const box = v.querySelector('#ch'); if (!box) return;
     try {
-      let bars, times, vols = null, cur = row.cur, tz = 'IST';
+      let bars, times, vols = null, cur = row.kind === 'index' ? 'PTS' : row.cur, tz = 'IST';
       if (row.kind === 'demo') { bars = demoHistory(sym, 90); const now = new Date(); const mm = now.getHours() * 60 + now.getMinutes(); times = bars.map((_, i) => ((mm - (bars.length - i) * 5) % 1440 + 1440) % 1440); tz = ''; }
       else if (m === 'crypto') { const B = await binanceDays(sym, 2); const flat = B.days.flatMap(d => d.b.map((b, i) => ({b, t: d.t[i], v: d.v[i]}))).slice(-288); bars = flat.map(x => x.b); times = flat.map(x => x.t); vols = flat.map(x => x.v); tz = 'UTC'; cur = 'USDT'; }
       else if (row.kind === 'index') { const sp = row.spark || []; bars = sp.map((p, i) => { const o = i ? sp[i - 1] : p; return [o, Math.max(o, p), Math.min(o, p), p]; }); times = sp.map((_, i) => 555 + i * 5); }

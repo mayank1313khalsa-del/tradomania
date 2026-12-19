@@ -1,7 +1,7 @@
 // Pieces several pages share: symbol badges, live prices, quote labels, the symbol picker.
 import {D, DEMO, quote, onQuote, findSym, feed} from '../core/data.js';
 import {t, add, tri} from '../core/i18n.js';
-import {esc, money, pct, cls, initials, ago, dp} from '../core/util.js';
+import {esc, money, pct, cls, initials, ago, dp, num} from '../core/util.js';
 import {sheet, sheetHead, $} from './dom.js';
 import {icon} from './icons.js';
 import {sparkSVG} from './charts.js';
@@ -21,6 +21,8 @@ add({
 export const CUR_OF = {india: 'INR', crypto: 'USDT', demo: 'DEMO'};
 export const marketOf = row => row?.market || (row?.kind === 'crypto' ? 'crypto' : row?.kind === 'demo' ? 'demo' : 'india');
 export const fmtPx = (v, market) => money(v, CUR_OF[market] || 'INR', {d: dp(v)});
+/** A row's price: an index is a level in points, not an amount of money. */
+export const fmtLevel = (v, row) => row?.kind === 'index' ? num(v, 2) : fmtPx(v, marketOf(row));
 export const fmtMoney = (v, market, opts) => money(v, CUR_OF[market] || 'INR', opts);
 export function symBadge(row) {
   const k = row?.kind === 'crypto' ? 'c' : row?.kind === 'demo' ? 'd' : 's';
@@ -44,7 +46,7 @@ export function bindLive(root) {
     const q = quote(sym); if (!q) return;
     const row = findSym(sym); const m = marketOf(row);
     for (const el of root.querySelectorAll(`[data-px="${CSS.escape(sym)}"]`)) {
-      const txt = fmtPx(q.price, m);
+      const txt = fmtLevel(q.price, row || {market: m});
       if (el.textContent !== txt) {
         const prev = last[sym];
         el.textContent = txt;
@@ -71,7 +73,7 @@ export function symRow(row, {right = 'price', spark = true, btn = true} = {}) {
     ${symBadge(row)}
     <div class="grow"><div class="ellipsis" style="font-weight:600">${esc(row.name || row.sym)}</div><div class="small faint ellipsis">${esc(row.sym)} · ${esc(row.kind === 'demo' ? t('kind.demo') : row.sector || t('kind.' + row.kind))}</div></div>
     ${spark && row.spark ? `<div class="adv-only" style="width:96px">${sparkSVG(row.spark.filter((_, i) => i % 2 === 0), (chg ?? 0) >= 0)}</div>` : ''}
-    <div class="right"><div class="num" style="font-weight:650" data-px="${esc(row.sym)}">${p ? fmtPx(p, m) : '–'}</div><div class="small num ${cls(chg)}" data-chg="${esc(row.sym)}">${chg != null ? pct(chg) : ''}</div></div>
+    <div class="right"><div class="num" style="font-weight:650" data-px="${esc(row.sym)}">${p ? fmtLevel(p, row) : '–'}</div><div class="small num ${cls(chg)}" data-chg="${esc(row.sym)}">${chg != null ? pct(chg) : ''}</div></div>
   </li>`;
 }
 export function onRowClick(root, fn) {

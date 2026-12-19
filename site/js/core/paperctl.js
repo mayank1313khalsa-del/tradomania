@@ -67,6 +67,21 @@ export async function act(market, fn) {
     return r;
   });
 }
+// 1.x kept the practice rules as tm-rules-india / tm-rules-crypto (same names): carry them over once.
+(function importV1Rules() {
+  try {
+    if (store.get('rules', null) !== null) return;
+    const keep = ['budget', 'max_loss_per_trade_usd', 'max_daily_loss_usd', 'max_trades_per_day', 'min_reward_risk', 'max_order_usd', 'max_position_pct', 'cash_buffer_pct', 'no_entries_before', 'no_entries_after', 'flat_by'];
+    const out = {};
+    for (const m of ['india', 'crypto']) {
+      const v = JSON.parse(localStorage.getItem('tm-rules-' + m) || 'null'); if (!v || typeof v !== 'object') continue;
+      const r = {};
+      for (const k of keep) if ((typeof v[k] === 'number' && v[k] > 0 && Number.isFinite(v[k])) || (typeof v[k] === 'string' && /^\d\d:\d\d$/.test(v[k]))) r[k] = v[k];
+      if (Object.keys(r).length) out[m] = r;
+    }
+    if (Object.keys(out).length) store.set('rules', out);
+  } catch (e) { /* storage blocked: defaults apply */ }
+})();
 export const rulesFor = market => ({...defaultRules(market, account(market)?.start), ...(store.get('rules', {})[market] || {})});
 export function setRules(market, patch) { const all = store.get('rules', {}); all[market] = {...(all[market] || {}), ...patch}; store.set('rules', all); }
 export function todayFor(acc) {   // trades opened today and today's realised loss, for the risk checks

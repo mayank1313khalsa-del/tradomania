@@ -44,8 +44,13 @@ add({
 const CAP = {india: [25000, 100000, 500000], crypto: [100, 1000, 10000]};
 export function start() {
   let i = 0;
-  const ans = {markets: 'both', experience: 'beginner', goal: 'learn', capIndia: 100000, capCrypto: 1000, lang: settings().lang || 'en', name: ''};
+  // A budget carried over from Tradomania 1.x becomes the suggested practice amount.
+  const kept = store.get('rules', {}), fit = (v, lo, hi, d) => +v >= lo && +v <= hi ? +v : d;
+  const ans = {markets: 'both', experience: 'beginner', goal: 'learn', capIndia: fit(kept.india?.budget, 1000, 1e8, 100000), capCrypto: fit(kept.crypto?.budget, 10, 1e6, 1000), lang: settings().lang || 'en', name: ''};
   const root = document.createElement('div'); root.className = 'onb'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', t('onb.welcome'));
+  const behind = [...document.body.children];   // keyboard and screen-reader focus stay in the setup until it closes
+  for (const x of behind) x.inert = true;
   document.body.append(root);
   const opt = (k, v, em) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${ans[k] === v}"><span class="em">${em}</span><div><b>${esc(t(`onb.${qid(k)}.${v}`))}</b><span>${esc(t(`onb.${qid(k)}.${v}.s`))}</span></div></button>`;
   const qid = k => ({markets: 'q1', experience: 'q2', goal: 'q3'}[k]);
@@ -67,7 +72,7 @@ export function start() {
     root.innerHTML = `<div class="inner"><div class="row between"><div class="progress" style="flex:1" aria-hidden="true">${steps.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>${!last ? `<button class="linkbtn" data-a="skipall" style="margin-left:14px">${esc(t('onb.skipAll'))}</button>` : ''}</div>
       <div class="slide stack view-enter">${steps[i]()}</div>
       <div class="foot">${i > 0 && !last ? `<button class="btn ghost" data-a="back">${icon('left')}${esc(t('c.back'))}</button>` : ''}<span class="grow"></span>
-      ${last ? `<button class="btn ghost" data-a="go">${esc(t('onb.go'))}</button><button class="btn primary" data-a="tour">${icon('play')}${esc(t('onb.tour'))}</button>` : `${i > 0 ? `<button class="btn ghost" data-a="next">${esc(t('c.skip'))}</button>` : ''}<button class="btn primary" data-a="next" autofocus>${esc(t(i ? 'c.next' : 'onb.start'))}${icon('right')}</button>`}</div></div>`;
+      ${last ? `<button class="btn ghost" data-a="go">${esc(t('onb.go'))}</button><button class="btn primary" data-a="tour" autofocus>${icon('play')}${esc(t('onb.tour'))}</button>` : `${i > 0 ? `<button class="btn ghost" data-a="next">${esc(t('c.skip'))}</button>` : ''}<button class="btn primary" data-a="next" autofocus>${esc(t(i ? 'c.next' : 'onb.start'))}${icon('right')}</button>`}</div></div>`;
     root.querySelector('[autofocus]')?.focus();
   };
   root.addEventListener('click', e => {
@@ -92,6 +97,7 @@ export function start() {
       store.set('capital', {india: ans.capIndia, crypto: ans.capCrypto});
       for (const [m, v] of [['india', ans.capIndia], ['crypto', ans.capCrypto]]) { const acc = account(m); if (acc && !acc.fills.length && acc.start !== v) await resetAccount(m, v); }
     }
+    for (const x of behind) x.inert = false;
     root.remove();
     const mod = await import('../main.js'); mod.rerender();
     if (tour) setTimeout(runTour, 500);
