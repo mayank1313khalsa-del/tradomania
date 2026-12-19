@@ -48,7 +48,8 @@ export async function run({n = 900, steps = 40, vets = 20000, seed = 43} = {}) {
           const ok = r() < 0.6, id = 'F' + (++fseq);
           (ok ? approvedIds : rejectedIds).add(id);
           return {sym: s, name: s, sector: market === 'crypto' ? 'Crypto' : sectors[s], forecast_id: id, state: ok || r() < 0.5 ? 'fresh' : 'triggered_earlier', qc: r() < 0.9 ? 'ok' : 'quarantine',
-            decision: {stage: ok ? 'risk' : 'gates', reasons: ok ? [] : ['net expected value is not above zero']}, tm: {ev_net: ok ? r.uniform(0.01, 0.4) : r.uniform(-0.5, 0.05), tf: 0.4, sf: 0.4},
+            gates: ['data', 'trigger', 'chase', 'friction', 'sim', 'symbol', 'market', 'news'].map((code, gi) => ({code, ok: ok || gi !== 4, text: code})),
+            decision: {stage: ok ? r.pick(['risk', 'broker']) : 'gates', reasons: ok ? [] : ['net expected value is not above zero']}, tm: {ev_net: ok ? r.uniform(0.01, 0.4) : r.uniform(-0.5, 0.05), tf: 0.4, sf: 0.4},
             plan: {entry, stop, target: entry + tR * (entry - stop), tR, cost_r: 0.05, stop_rule: '1% stop'}};
         });
         engine = {built_at: (now - r.int(0, 25) * 60000) / 1000, picks: {[kind]: picks, [kind === 'stock' ? 'crypto' : 'stock']: []}};
@@ -127,7 +128,7 @@ export async function run({n = 900, steps = 40, vets = 20000, seed = 43} = {}) {
       : {lossToday: r() < 0.5 ? 0 : r.uniform(0, rules.max_daily_loss_usd * 1.2), openRisk: r() < 0.6 ? 0 : r.uniform(0, rules.max_daily_loss_usd), tradesToday: r.int(0, 4),
         lossWeek: r() < 0.6 ? 0 : r.uniform(0, rules.max_daily_loss_usd * 3), ddPct: r() < 0.7 ? r.uniform(0, 3) : r.uniform(0, 9), open: r.int(0, 3), streak: r.int(0, 4), today: 'D1', lastLossDay: r.pick(['D1', 'D0'])};
     if (good) { q.ts = now; q.src = market === 'crypto' ? 'binance:ws' : 'engine'; q.price = q.ask = q.bid = entry * (1 + r.uniform(-0.001, 0.001)); }
-    const cand = {sym: 'X', market, entry, stop, target, sector: 'Bank', engineOk: good || r() < 0.85, qc: good || r() < 0.9 ? 'ok' : 'quarantine', builtAt: now - r.int(0, good ? 10 : 30) * 60000, evNet: good ? r.uniform(0.01, 0.4) : r.uniform(-0.1, 0.4)};
+    const cand = {sym: 'X', market, entry, stop, target, sector: 'Bank', engineOk: good || r() < 0.85, qc: good || r() < 0.9 ? 'ok' : 'quarantine', builtAt: now - r.int(0, good ? 10 : 30) * 60000, evNet: good ? r.uniform(0.01, 0.4) : r.uniform(-0.1, 0.4), fallback: !good && market === 'crypto' && r() < 0.1};
     const status = {open: good || r() < 0.9, min: good ? (market === 'india' ? r.int(575, 895) : r.int(20, 1370)) : r.int(500, 1000)}, pilotStatus = good ? 'running' : r.pick(['running', 'running', 'running', 'paused', 'stopped', 'emergency']);
     const v = vet(cand, {now, pilotStatus, status, quote: q, rules, liq: {avg5mValue: 1e7}, book, bs, sectors: {}});
     const get = id => v.checks.find(c => c.id === id);
@@ -137,7 +138,7 @@ export async function run({n = 900, steps = 40, vets = 20000, seed = 43} = {}) {
     S.check(get('pilot').ok === (pilotStatus === 'running'), 'only a running AutoPilot passes', t);
     S.check(get('engine').ok === cand.engineOk, 'only an engine-approved plan passes', t);
     S.check(get('engineFresh').ok === ((now - cand.builtAt) / 60000 <= LIMITS.engineMaxAgeMin[market]), 'a stale engine run fails', t);
-    S.check(get('dataQc').ok === (cand.qc !== 'quarantine'), 'quarantined data fails', t);
+    S.check(get('dataQc').ok === (cand.qc !== 'quarantine' && !cand.fallback), 'quarantined or backup-provider data fails', t);
     S.check(get('window').ok === (status.min >= toM(rules.no_entries_before) && status.min <= toM(rules.no_entries_after)), 'outside the entry window fails', t);
     S.check(get('maxOpen').ok === (bs.open < LIMITS.maxOpen) && get('tradesToday').ok === (bs.tradesToday < rules.max_trades_per_day), 'position and trade counts follow the limits', t);
     S.check(get('drawdown').ok === (bs.ddPct < LIMITS.maxDrawdownPct) && get('weeklyLoss').ok === (bs.lossWeek < LIMITS.weeklyLossMult * rules.max_daily_loss_usd), 'drawdown and weekly loss follow the limits', t);
@@ -156,7 +157,7 @@ export async function run({n = 900, steps = 40, vets = 20000, seed = 43} = {}) {
 
   // ---- the cases above reached every branch that matters (otherwise their checks prove little)
   const want = {auto: n / 10, review: n / 30, proposals: n / 5, blocked: n / 20, emergencyClosed: n / 50, vetPass: vets / 50};
-  for (const k in want) S.check(seen[k] >= want[k], 'coverage: ' + k, {seen: seen[k], want: want[k]});
+  if (n >= 300) for (const k in want) S.check(seen[k] >= want[k], 'coverage: ' + k, {seen: seen[k], want: want[k]});   // the quick run is too short to promise every branch
   // ---- no network or broker access in the AutoPilot code
   for (const f of ['site/js/core/risk.js', 'site/js/core/autopilot.js']) {
     S.case();

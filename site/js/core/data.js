@@ -37,7 +37,8 @@ function buildUniverse() {
   for (const x of m.crypto || []) out.push({...x, kind: 'crypto', cur: 'USDT', market: 'crypto', sector: 'Crypto'});
   D.universe = out; D.bySym = Object.fromEntries(out.map(x => [x.sym, x]));
   for (const x of out) {
-    if (x.kind === 'crypto') { if (!quotes[x.sym]) quotes[x.sym] = {price: x.price, ts: (x.time || D.engine.built_at) * 1000, src: 'engine-yahoo', cur: 'USD', delayed: true, open24: x.prev}; }
+    // engine snapshot prices: NSE from Yahoo (INR); crypto from Binance (USDT), or Yahoo's USD price when the engine fell back
+    if (x.kind === 'crypto') { if (!quotes[x.sym]) quotes[x.sym] = {price: x.price, ts: (x.time || D.engine.built_at) * 1000, src: x.cur === 'USDT' ? 'engine-binance' : 'engine-yahoo', cur: x.cur || 'USD', delayed: true, open24: x.prev}; }
     else quotes[x.sym] = {price: x.price, ts: (x.time || D.engine.built_at) * 1000, src: 'engine-yahoo', cur: 'INR', delayed: true, prev: x.prev};
   }
   for (const x of DEMO) if (!quotes[x.sym]) demoInit(x);

@@ -48,8 +48,13 @@ self.onmessage = async ({data: msg}) => {
           const r = await fetch(ctx.base + 'data/bars/' + encodeURIComponent(ctx.sym.replace(/&/g, '_')) + '.json?v=' + ctx.builtAt);
           if (!r.ok) throw new Error('No price history for ' + ctx.sym + ' (HTTP ' + r.status + ')');
           bars = await r.json();
-          bars.src = ctx.market === 'crypto' ? `Yahoo Finance ${ctx.sym}-USD 5-minute bars via the engine (Binance was unavailable: ${err})` : `Yahoo Finance ${ctx.sym}.NS 5-minute bars, saved by the engine run of ${ctx.builtIst || 'the latest snapshot'}`;
-          bars.cur = ctx.market === 'crypto' ? 'USD' : 'INR';
+          // the engine saves Binance USDT bars for crypto (3.0), or Yahoo USD bars when Binance failed it; keep its own label
+          const own = String(bars.src || ''), fromBinance = /binance/i.test(own);
+          bars.src = ctx.market === 'crypto'
+            ? (fromBinance ? `Binance spot ${ctx.sym}USDT 5-minute bars, saved by the engine run of ${ctx.builtIst || 'the latest snapshot'} (a live request from this browser failed: ${err})`
+              : `Yahoo Finance ${ctx.sym}-USD 5-minute bars via the engine (Binance was unavailable: ${err})`)
+            : `Yahoo Finance ${ctx.sym}.NS 5-minute bars, saved by the engine run of ${ctx.builtIst || 'the latest snapshot'}`;
+          bars.cur = ctx.market === 'crypto' ? (fromBinance ? 'USDT' : 'USD') : 'INR';
           post('progress', {id, name: 'data', done: 1, total: 1, live: bars.days.reduce((a, d) => a + d.b.length, 0)});
         }
         bars.retrievedAt = Date.now();

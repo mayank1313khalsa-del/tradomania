@@ -67,13 +67,16 @@ export function command(p0, cmd, now = Date.now(), opts = {}) {
 /** Plans the engine approved (every gate passed) from engine.json, as AutoPilot candidates. */
 export function candidatesFrom(engine) {
   if (!engine || !engine.picks) return [];
-  const out = [];
+  const out = [], fallback = new Set(engine.desks?.data?.qc?.providers?.fallback || []);
   for (const kind of ['stock', 'crypto']) for (const pk of engine.picks[kind] || []) {
     const d = pk.decision || {};
     if (!pk.plan) continue;
     out.push({id: pk.forecast_id || `${kind}:${pk.sym}:${engine.built_at}`, sym: pk.sym, name: pk.name, market: kind === 'stock' ? 'india' : 'crypto', sector: pk.sector,
       entry: pk.plan.entry, stop: pk.plan.stop, target: pk.plan.target, tR: pk.plan.tR, evNet: pk.tm?.ev_net ?? pk.tm?.best?.ev ?? null, tf: pk.tm?.tf ?? null, sf: pk.tm?.sf ?? null,
-      costR: pk.plan.cost_r ?? null, variant: pk.plan.stop_rule, qc: pk.qc, state: pk.state, engineOk: d.stage === 'risk' && pk.state === 'fresh',
+      costR: pk.plan.cost_r ?? null, variant: pk.plan.stop_rule, qc: pk.qc, fallback: fallback.has(pk.sym), state: pk.state,
+      // approved = a fresh trigger whose every engine gate passed (data, trigger, chase, friction, simulation, symbol and market
+      // evidence, news). The engine's own book limits (stage "risk" with reasons, or "broker") are about its book, not yours.
+      engineOk: pk.state === 'fresh' && Array.isArray(pk.gates) && pk.gates.length > 0 && pk.gates.every(g => g.ok) && d.stage !== 'gates',
       reasons: d.reasons || [], builtAt: (engine.built_at || 0) * 1000, forecast: pk.forecast_id || null, tick: pk.tm?.tick ?? null});
   }
   return out;

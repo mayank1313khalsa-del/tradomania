@@ -6,7 +6,8 @@
 // What it refuses, always:
 //  - anything while AutoPilot is paused, stopped or in an emergency stop, or outside market hours
 //  - a plan the engine did not approve (every 3.0 gate: data, evidence, costs, simulation, news veto)
-//  - a stale quote, a stale engine run, a price already run away from the entry (chasing)
+//  - a stale quote, a stale engine run, a price already run away from the entry (chasing), data that
+//    failed its checks or came from a backup provider
 //  - a loss at the stop, after costs, above your max loss per trade
 //  - more than your daily loss (realised today plus the risk already open plus this trade),
 //    or a week that has already lost twice the daily limit, or a book down 5% from its peak
@@ -64,7 +65,7 @@ export function vet(cand, ctx) {
   add('engine', cand.engineOk === true, true, {reasons: cand.reasons || []});
   const ageMin = (ctx.now - cand.builtAt) / 60000;
   add('engineFresh', cand.builtAt > 0 && ageMin <= L.engineMaxAgeMin[market], true, {age: ageMin, max: L.engineMaxAgeMin[market]});
-  add('dataQc', cand.qc !== 'quarantine', true, {qc: cand.qc});
+  add('dataQc', cand.qc !== 'quarantine' && !cand.fallback, true, {qc: cand.qc, fallback: !!cand.fallback});   // a backup provider's prices: no automated entry
   add('open', ctx.status && ctx.status.open, true, {});
   const winA = toMin(R.no_entries_before), winB = toMin(R.no_entries_after), m = ctx.status?.min;
   add('window', m != null && m >= winA && m <= winB, true, {at: m, a: winA, b: winB});
