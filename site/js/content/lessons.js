@@ -7,7 +7,7 @@ const EX = ['Example with made-up numbers', 'काल्पनिक अंक�
 export const EXAMPLE = EX;
 
 export const LESSONS = [
-  {id: 'stock', icon: '🏢', mins: 3,
+  {id: 'stock', icon: 'portfolio', mins: 3,
     title: ['What is a stock?', 'शेयर क्या है?', 'Stock kya hai?'],
     blurb: ['Owning a small piece of a company', 'कंपनी का छोटा-सा हिस्सा', 'Company ka chhota sa hissa'],
     slides: [
@@ -27,7 +27,7 @@ export const LESSONS = [
         a: [['More people want to buy than sell', 'बेचने से ज़्यादा लोग ख़रीदना चाहें', 'Bechne se zyada log kharidna chahein'], ['The exchange decides it each morning', 'एक्सचेंज हर सुबह तय करता है', 'Exchange har subah decide karta hai'], ['The company sets it', 'कंपनी तय करती है', 'Company set karti hai']], right: 0,
         why: ['Prices come from trades between buyers and sellers. Nobody sets them.', 'भाव ख़रीदार-विक्रेता के सौदों से बनते हैं। कोई इन्हें तय नहीं करता।', 'Prices buyers aur sellers ke trades se bante hain. Koi inhe set nahi karta.']}
     ]},
-  {id: 'crypto', icon: '₿', mins: 3,
+  {id: 'crypto', icon: 'block', mins: 3,
     title: ['What is crypto?', 'क्रिप्टो क्या है?', 'Crypto kya hai?'],
     blurb: ['Digital coins that trade 24/7', '24/7 चलने वाले डिजिटल कॉइन', '24/7 chalne wale digital coins'],
     slides: [
@@ -47,7 +47,7 @@ export const LESSONS = [
         a: [['A coin meant to stay near 1 US dollar', 'लगभग 1 डॉलर पर रहने वाला कॉइन', 'Lagbhag 1 dollar pe rehne wala coin'], ['A share of Binance', 'Binance का शेयर', 'Binance ka share'], ['Indian rupees', 'भारतीय रुपये', 'Indian rupees']], right: 0,
         why: ['USDT is a stablecoin. It usually trades very close to 1 US dollar, but it is not exactly a dollar.', 'USDT एक स्टेबलकॉइन है। यह आमतौर पर 1 डॉलर के बहुत क़रीब रहता है, पर ठीक डॉलर नहीं है।', 'USDT ek stablecoin hai. Usually 1 dollar ke bahut kareeb rehta hai, par exactly dollar nahi hai.']}
     ]},
-  {id: 'buysell', icon: '🔁', mins: 3,
+  {id: 'buysell', icon: 'swap', mins: 3,
     title: ['Buying and selling', 'ख़रीदना और बेचना', 'Buying aur selling'],
     blurb: ['Bid, ask and the spread', 'बिड, आस्क और स्प्रेड', 'Bid, ask aur spread'],
     slides: [
@@ -65,7 +65,7 @@ export const LESSONS = [
         a: [['Nothing', 'कुछ नहीं', 'Kuch nahi'], ['₹0.10 a share, the spread', 'प्रति शेयर ₹0.10, स्प्रेड', '₹0.10 per share, spread'], ['₹100', '₹100', '₹100']], right: 1,
         why: ['The spread is a real cost on every round trip.', 'स्प्रेड हर आने-जाने की असली लागत है।', 'Spread har round trip ki real cost hai.']}
     ]},
-  {id: 'candles', icon: '🕯️', mins: 4,
+  {id: 'candles', icon: 'candle', mins: 4,
     title: ['Reading candlesticks', 'कैंडलस्टिक पढ़ना', 'Candlestick padhna'],
     blurb: ['Open, high, low, close in one shape', 'एक आकार में ओपन, हाई, लो, क्लोज़', 'Ek shape mein open, high, low, close'],
     slides: [
@@ -83,7 +83,7 @@ export const LESSONS = [
         a: [['The volume', 'वॉल्यूम', 'Volume'], ['The highest and lowest prices in that period', 'उस समय का सबसे ऊँचा और नीचा भाव', 'Us period ka high aur low'], ['The next price', 'अगला भाव', 'Agla price']], right: 1,
         why: ['Wicks mark the high and the low of the period.', 'विक उस समय का हाई और लो दिखाती हैं।', 'Wicks period ka high aur low dikhati hain.']}
     ]},
-  {id: 'pnl', icon: '🧮', mins: 3,
+  {id: 'pnl', icon: 'calc', mins: 3,
     title: ['Profit and loss', 'मुनाफ़ा और नुकसान', 'Profit aur loss'],
     blurb: ['What you keep after costs', 'लागत के बाद क्या बचता है', 'Costs ke baad kya bachta hai'],
     slides: [
@@ -101,7 +101,7 @@ export const LESSONS = [
         a: [['Yes', 'हाँ', 'Haan'], ['No, it is unrealised until you sell', 'नहीं, बेचने तक अनरियलाइज़्ड है', 'Nahi, bechne tak unrealised hai']], right: 1,
         why: ['Only selling locks in a result.', 'सिर्फ़ बेचने से नतीजा पक्का होता है।', 'Sirf bechne se result pakka hota hai.']}
     ]},
-  {id: 'stoploss', icon: '🛑', mins: 4,
+  {id: 'stoploss', icon: 'stop', mins: 4,
     title: ['Stop-loss', 'स्टॉप-लॉस', 'Stop-loss'],
     blurb: ['Deciding your exit before you enter', 'घुसने से पहले निकलना तय करना', 'Entry se pehle exit decide karna'],
     slides: [
@@ -121,7 +121,7 @@ export const LESSONS = [
         a: [['Move the stop closer', 'स्टॉप पास कर दें', 'Stop paas kar do'], ['Buy fewer shares, or skip the trade', 'कम शेयर लें, या ट्रेड छोड़ दें', 'Kam shares lo, ya trade skip karo'], ['Remove the stop', 'स्टॉप हटा दें', 'Stop hata do']], right: 1,
         why: ['The stop belongs where the idea is wrong. Size the position to the stop, not the stop to the position.', 'स्टॉप वहीं हो जहाँ विचार ग़लत हो। पोज़िशन को स्टॉप के हिसाब से छोटा करें, स्टॉप को पोज़िशन के हिसाब से नहीं।', 'Stop wahin ho jahan idea galat ho. Position ko stop ke hisaab se chhota karo, stop ko position ke hisaab se nahi.']}
     ]},
-  {id: 'target', icon: '🎯', mins: 3,
+  {id: 'target', icon: 'target', mins: 3,
     title: ['Setting a target', 'टारगेट तय करना', 'Target set karna'],
     blurb: ['Planning where to take profit', 'मुनाफ़ा कहाँ लें, इसकी योजना', 'Profit kahan lena hai, plan'],
     slides: [
@@ -139,7 +139,7 @@ export const LESSONS = [
         a: [['It is closed near the end of the day', 'दिन के अंत के पास बंद हो जाता है', 'Din ke end ke paas band ho jaata hai'], ['It stays open forever', 'हमेशा खुला रहता है', 'Hamesha open rehta hai']], right: 0,
         why: ['Brokers square off intraday positions around 3:20 PM; here practice trades do the same.', 'ब्रोकर इंट्राडे पोज़िशन लगभग 3:20 PM पर बंद करते हैं; यहाँ अभ्यास ट्रेड भी ऐसे ही।', 'Brokers intraday positions 3:20 PM ke aas-paas band karte hain; yahan practice trades bhi.']}
     ]},
-  {id: 'riskreward', icon: '⚖️', mins: 4,
+  {id: 'riskreward', icon: 'scale', mins: 4,
     title: ['Risk and reward', 'जोखिम और फ़ायदा', 'Risk aur reward'],
     blurb: ['R, reward-to-risk and break-even', 'R, रिवॉर्ड-टू-रिस्क और ब्रेक-ईवन', 'R, reward-to-risk aur break-even'],
     slides: [
@@ -157,7 +157,7 @@ export const LESSONS = [
         a: [['50%', '50%', '50%'], ['33%', '33%', '33%'], ['10%', '10%', '10%']], right: 0,
         why: ['1 ÷ (1 + 1) = 50%. After costs you need a little more.', '1 ÷ (1 + 1) = 50%। लागत के बाद थोड़ा और चाहिए।', '1 ÷ (1 + 1) = 50%. Costs ke baad thoda aur chahiye.']}
     ]},
-  {id: 'volatility', icon: '🌊', mins: 3,
+  {id: 'volatility', icon: 'wave', mins: 3,
     title: ['Volatility', 'उतार-चढ़ाव', 'Volatility'],
     blurb: ['How much prices usually swing', 'भाव आमतौर पर कितना हिलते हैं', 'Price usually kitna hilta hai'],
     slides: [
@@ -175,7 +175,7 @@ export const LESSONS = [
         a: [['The average daily range', 'औसत दैनिक रेंज', 'Average daily range'], ['The chance of profit', 'मुनाफ़े की संभावना', 'Profit ka chance'], ['The company size', 'कंपनी का आकार', 'Company ka size']], right: 0,
         why: ['It describes size of moves, not their direction.', 'यह चाल का आकार बताता है, दिशा नहीं।', 'Ye move ka size batata hai, direction nahi.']}
     ]},
-  {id: 'orders', icon: '📝', mins: 4,
+  {id: 'orders', icon: 'summary', mins: 4,
     title: ['Market and limit orders', 'मार्केट और लिमिट ऑर्डर', 'Market aur limit orders'],
     blurb: ['Speed versus price control', 'तेज़ी बनाम भाव पर नियंत्रण', 'Speed vs price control'],
     slides: [
@@ -195,7 +195,7 @@ export const LESSONS = [
         a: [['Straight away', 'तुरंत', 'Turant'], ['Only if the price falls to ₹95 or lower', 'सिर्फ़ जब भाव ₹95 या नीचे आए', 'Sirf jab price ₹95 ya neeche aaye'], ['At ₹100', '₹100 पर', '₹100 pe']], right: 1,
         why: ['A buy limit never pays more than its limit.', 'बाय लिमिट अपनी सीमा से ज़्यादा कभी नहीं देता।', 'Buy limit apni limit se zyada kabhi nahi deta.']}
     ]},
-  {id: 'simulation', icon: '🎲', mins: 4,
+  {id: 'simulation', icon: 'dice', mins: 4,
     title: ['How simulations work', 'सिमुलेशन कैसे काम करते हैं', 'Simulation kaise kaam karta hai'],
     blurb: ['Thousands of what-ifs, not a prediction', 'हज़ारों "क्या-अगर", भविष्यवाणी नहीं', 'Hazaron what-ifs, prediction nahi'],
     slides: [
@@ -213,7 +213,7 @@ export const LESSONS = [
         a: [['So anyone can reproduce and check it', 'ताकि कोई भी दोहराकर जाँच सके', 'Taaki koi bhi repeat karke check kar sake'], ['Because the future is fixed', 'क्योंकि भविष्य तय है', 'Kyunki future fixed hai']], right: 0,
         why: ['The random draws come from the seed, so a seed makes a run reproducible.', 'रैंडम चुनाव सीड से आते हैं, इसलिए सीड से रन दोहराया जा सकता है।', 'Random draws seed se aate hain, isliye seed se run repeat ho sakta hai.']}
     ]},
-  {id: 'mistakes', icon: '🚧', mins: 4,
+  {id: 'mistakes', icon: 'warn', mins: 4,
     title: ['Common beginner mistakes', 'शुरुआती लोगों की आम ग़लतियाँ', 'Beginners ki common galtiyan'],
     blurb: ['And what to do instead', 'और उनकी जगह क्या करें', 'Aur unki jagah kya karein'],
     slides: [
@@ -234,15 +234,15 @@ export const LESSONS = [
 ];
 
 export const BADGES = [
-  {id: 'first', icon: '🌱', name: ['First lesson', 'पहला पाठ', 'Pehla lesson'], desc: ['Finished your first lesson', 'पहला पाठ पूरा किया', 'Pehla lesson poora kiya'], test: s => Object.keys(s.done).length >= 1},
-  {id: 'basics', icon: '🧱', name: ['Market basics', 'बाज़ार की बुनियाद', 'Market basics'], desc: ['Stocks, crypto, orders, candles and P&L', 'शेयर, क्रिप्टो, ऑर्डर, कैंडल और P&L', 'Stocks, crypto, orders, candles aur P&L'], test: s => ['stock', 'crypto', 'buysell', 'candles', 'pnl'].every(k => s.done[k])},
-  {id: 'risk', icon: '🛡️', name: ['Risk aware', 'जोखिम के प्रति सजग', 'Risk aware'], desc: ['All stop-loss, target and risk/reward questions right', 'स्टॉप-लॉस, टारगेट और रिस्क/रिवॉर्ड के सभी सवाल सही', 'Stop-loss, target aur risk/reward ke saare sawal sahi'], test: s => ['stoploss', 'target', 'riskreward'].every(k => s.quiz[k] === 2)},
-  {id: 'sim', icon: '🎲', name: ['Simulation literate', 'सिमुलेशन की समझ', 'Simulation literate'], desc: ['Know what a simulation can and cannot say', 'सिमुलेशन क्या कह सकता है और क्या नहीं, यह जानते हैं', 'Simulation kya keh sakta hai aur kya nahi, jaante ho'], test: s => s.quiz.simulation === 2},
-  {id: 'orders', icon: '📝', name: ['Order smart', 'ऑर्डर की समझ', 'Order smart'], desc: ['Market vs limit, partial fills, expiry', 'मार्केट बनाम लिमिट, आंशिक भराई, समाप्ति', 'Market vs limit, partial fill, expiry'], test: s => !!s.done.orders},
-  {id: 'mistakes', icon: '🚧', name: ['Trap spotter', 'जाल पहचानने वाले', 'Trap spotter'], desc: ['Know the common beginner traps', 'आम शुरुआती जाल जानते हैं', 'Common beginner traps jaante ho'], test: s => !!s.done.mistakes},
-  {id: 'protected', icon: '🧷', name: ['Protected practice', 'सुरक्षित अभ्यास', 'Protected practice'], desc: ['Placed a practice trade with a stop-loss, within your loss rule', 'स्टॉप-लॉस वाला, नियम के भीतर अभ्यास ट्रेड किया', 'Stop-loss wala, rule ke andar practice trade kiya'], test: (s, x) => !!x?.protectedTrade},
-  {id: 'journal', icon: '📓', name: ['Reflective trader', 'सोच-विचार करने वाले', 'Reflective trader'], desc: ['Wrote a journal note on a practice trade', 'अभ्यास ट्रेड पर डायरी नोट लिखा', 'Practice trade pe journal note likha'], test: (s, x) => !!x?.journaled},
-  {id: 'all', icon: '🎓', name: ['Course complete', 'कोर्स पूरा', 'Course complete'], desc: ['All twelve lessons', 'सभी बारह पाठ', 'Saare baarah lessons'], test: s => LESSONS.every(l => s.done[l.id])}
+  {id: 'first', icon: 'flag', name: ['First lesson', 'पहला पाठ', 'Pehla lesson'], desc: ['Finished your first lesson', 'पहला पाठ पूरा किया', 'Pehla lesson poora kiya'], test: s => Object.keys(s.done).length >= 1},
+  {id: 'basics', icon: 'book', name: ['Market basics', 'बाज़ार की बुनियाद', 'Market basics'], desc: ['Stocks, crypto, orders, candles and P&L', 'शेयर, क्रिप्टो, ऑर्डर, कैंडल और P&L', 'Stocks, crypto, orders, candles aur P&L'], test: s => ['stock', 'crypto', 'buysell', 'candles', 'pnl'].every(k => s.done[k])},
+  {id: 'risk', icon: 'shield', name: ['Risk aware', 'जोखिम के प्रति सजग', 'Risk aware'], desc: ['All stop-loss, target and risk/reward questions right', 'स्टॉप-लॉस, टारगेट और रिस्क/रिवॉर्ड के सभी सवाल सही', 'Stop-loss, target aur risk/reward ke saare sawal sahi'], test: s => ['stoploss', 'target', 'riskreward'].every(k => s.quiz[k] === 2)},
+  {id: 'sim', icon: 'dice', name: ['Simulation literate', 'सिमुलेशन की समझ', 'Simulation literate'], desc: ['Know what a simulation can and cannot say', 'सिमुलेशन क्या कह सकता है और क्या नहीं, यह जानते हैं', 'Simulation kya keh sakta hai aur kya nahi, jaante ho'], test: s => s.quiz.simulation === 2},
+  {id: 'orders', icon: 'summary', name: ['Order smart', 'ऑर्डर की समझ', 'Order smart'], desc: ['Market vs limit, partial fills, expiry', 'मार्केट बनाम लिमिट, आंशिक भराई, समाप्ति', 'Market vs limit, partial fill, expiry'], test: s => !!s.done.orders},
+  {id: 'mistakes', icon: 'warn', name: ['Trap spotter', 'जाल पहचानने वाले', 'Trap spotter'], desc: ['Know the common beginner traps', 'आम शुरुआती जाल जानते हैं', 'Common beginner traps jaante ho'], test: s => !!s.done.mistakes},
+  {id: 'protected', icon: 'lock', name: ['Protected practice', 'सुरक्षित अभ्यास', 'Protected practice'], desc: ['Placed a practice trade with a stop-loss, within your loss rule', 'स्टॉप-लॉस वाला, नियम के भीतर अभ्यास ट्रेड किया', 'Stop-loss wala, rule ke andar practice trade kiya'], test: (s, x) => !!x?.protectedTrade},
+  {id: 'journal', icon: 'pencil', name: ['Reflective trader', 'सोच-विचार करने वाले', 'Reflective trader'], desc: ['Wrote a journal note on a practice trade', 'अभ्यास ट्रेड पर डायरी नोट लिखा', 'Practice trade pe journal note likha'], test: (s, x) => !!x?.journaled},
+  {id: 'all', icon: 'learn', name: ['Course complete', 'कोर्स पूरा', 'Course complete'], desc: ['All twelve lessons', 'सभी बारह पाठ', 'Saare baarah lessons'], test: s => LESSONS.every(l => s.done[l.id])}
 ];
 
 export function learnState() { return {done: {}, quiz: {}, seen: {}, ...store.get('learn', {})}; }

@@ -2,7 +2,7 @@
 import {t, add, tri} from '../core/i18n.js';
 import {settings, setSettings, on, store} from '../core/store.js';
 import {D, quote, newestStockDay, engineAgeMs, feed, engineIdeas, ruleStatus} from '../core/data.js';
-import {nseStatus, fmtIST, fmtDateIST, istParts} from '../core/clock.js';
+import {nseStatus, fmtIST, fmtDateIST} from '../core/clock.js';
 import {esc, pct, cls, ago, money, num, fmtR} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {animateNumbers, seg, onSeg, info, empty} from '../ui/dom.js';
@@ -67,14 +67,13 @@ export function render(v) {
   let market = s.homeMarket === 'crypto' ? 'crypto' : 'india';
   const offs = [];
   const draw = () => {
-    const now = new Date(), st = nseStatus(now, newestStockDay() || null), h = istParts(now).min / 60;
-    const greet = h < 12 ? 'greet.morning' : h < 17 ? 'greet.afternoon' : h < 22 ? 'greet.evening' : 'greet.night';
+    const now = new Date(), st = nseStatus(now, newestStockDay() || null);
     const age = engineAgeMs();
     v.innerHTML = `
     <section class="hero stack" style="gap:14px">
       <div class="row between" style="align-items:flex-start">
-        <div><div class="eyebrow">${esc(fmtDateIST(now))}</div><h1 style="margin-top:6px">${esc(t(greet))}${s.name ? ', ' + esc(s.name) : ''}</h1></div>
-        ${seg('hm', [['india', '🇮🇳 ' + esc(t('market.india'))], ['crypto', '₿ ' + esc(t('market.crypto'))]], market)}
+        <div><h1>${esc(fmtDateIST(now).replace(/ \d{4}$/, ''))}</h1></div>
+        ${seg('hm', [['india', esc(t('market.india'))], ['crypto', esc(t('market.crypto'))]], market)}
       </div>
       <div class="row small muted" style="gap:14px" id="clockrow">${clockRow(st, age)}</div>
       ${!D.engine ? `<div class="banner risk">${icon('warn')}<div>${esc(t('home.noData'))}</div></div>` : age > 3 * 3600e3 && st.open ? `<div class="banner warn">${icon('clock')}<div>${esc(t('home.dataStale', {ago: ago(age, t)}))}</div></div>` : ''}
@@ -145,7 +144,7 @@ function learnCard() {
   const st = learnState(), done = LESSONS.filter(l => st.done[l.id]).length, next = LESSONS.find(l => !st.done[l.id]) || LESSONS[0];
   return `<a class="card link accent-vi" href="#/learn/${next.id}" style="text-decoration:none;color:inherit"><div class="cardhead"><h3>${icon('learn')} ${esc(t('home.learn'))}</h3></div>
     <div class="row" style="gap:16px">${ringSVG(done / LESSONS.length, 72, 'var(--vi)', done + '/' + LESSONS.length)}
-      <div class="grow"><div class="lesson"><div class="ico">${next.icon}</div><div><b>${esc(tri(next.title))}</b><div class="small muted">${esc(tri(next.blurb))}</div></div></div></div></div>
+      <div class="grow"><div class="lesson"><div class="ico">${icon(next.icon)}</div><div><b>${esc(tri(next.title))}</b><div class="small muted">${esc(tri(next.blurb))}</div></div></div></div></div>
     <p class="small faint" style="margin:10px 0 0">${esc(t('home.learnDone', {d: done, n: LESSONS.length}))}</p></a>`;
 }
 const GATE = {data: 'data checks', trigger: 'entry trigger', variant: 'stop and target choice', plan: 'trade plan', chase: 'price ran away', size: 'position size', friction: 'costs', sim: 'Time Machine', symbol: 'symbol record', market: 'market rule evidence', news: 'news check'};

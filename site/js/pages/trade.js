@@ -155,7 +155,7 @@ export function render(v, [mArg, symArg]) {
   }
   function drawBanners() {
     $('#banners').innerHTML = `<div class="banner ok">${icon('lock')}<div><b>${esc(t('tr.paperOnly'))}</b><div class="small" style="margin-top:4px">${statusLine()}</div></div></div>
-      <div class="banner ${market === 'demo' ? 'vi' : 'info'}">${icon(market === 'demo' ? 'spark' : 'info')}<div class="small">${esc(t('tr.' + market + '.note'))} ${esc(t(PC.isCloud(market) ? 'tr.cloud' : 'tr.guest'))}</div></div>`;
+      <div class="banner ${market === 'demo' ? 'vi' : 'info'}">${icon(market === 'demo' ? 'dice' : 'info')}<div class="small">${esc(t('tr.' + market + '.note'))} ${esc(t(PC.isCloud(market) ? 'tr.cloud' : 'tr.guest'))}</div></div>`;
   }
 
   // ---------------------------------------------------------------- wallet

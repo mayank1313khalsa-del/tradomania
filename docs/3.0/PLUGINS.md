@@ -64,4 +64,43 @@ plugin's copy) with its MIT notice beside it. The figure is Tradomania's own fil
 Hairline Adopt was not used: the brief asks for one signature illustration, and the brand mark
 stays as it is.
 
+## Unslop in Tradomania
+
+Unslop is by Damir Sokolovsky (@heydamir), CC BY 4.0. It was run as a review pass on the whole site,
+with the brief's order of priority on top of it: nothing that carries a number, a risk control or an
+honesty note was changed.
+
+**Direction.** Product: a practice desk where beginners in India research NSE stocks and crypto and
+paper-trade them, with the maths of every number shown and losses never hidden. Character: exact,
+candid, patient. World: a trading desk at night, ink-navy screens and instrument readouts. Moments:
+the price chart on Market analysis (opening range, entry, stop and target lines) and the Hairline
+plates on the Intelligence Centre. Signature: every price carries its source and age in small text,
+such as "Delayed, 25 h ago".
+
+**Signs found and what changed.**
+
+- Colour washes behind the page and in the Home hero: removed; plain surfaces.
+- The logo, a sparkle in a cyan-to-violet tile with a coloured glow (and the same favicon): now a flat
+  tile with the product's own glyph, a candlestick, in cyan.
+- Primary buttons in emerald-to-cyan and violet-to-teal gradients with coloured glows: one calm button,
+  the primary text colour as its fill with dark text, the same in both themes.
+- A pulsing "live" dot, a breathing glow on the running analysis step, and a scan line sweeping the
+  pipeline: static. The loading skeleton keeps its shimmer, which only runs while data is loading.
+- Uppercase, widely tracked labels (page eyebrows, evidence lists): sentence case. Headings 700 to 600.
+- Cards, analysis states and tiles washed in a hue: plain surfaces; the meaning stays in the hairline
+  colour, the title and the icon. Gradient progress bars and glowing pipeline wires: solid colours
+  that mean something (cyan running, amber warning, red failed).
+- Emoji used as icons (twelve lessons, nine badges, the onboarding choices, a flag in the market
+  switch): line icons from the site's own set, five of them new in the same style, all at a 1.5 stroke.
+- The greeting headline "Good afternoon": the day, in IST. The quiz's "Right!": "Right".
+- Pills everywhere: radius by size (tags 6, controls 8, tiles 12, cards 16, panels 20).
+- Cards lifting on hover, scaling nav icons, a toast with an overshoot, `transition: all`: colour and
+  border changes on one ease curve, with the properties named.
+- Shadows under dark cards: hairlines only (a small neutral shadow in the light theme). The floating
+  "Explain simply" button lost its violet glow and glass.
+
+**Kept.** The layout, every section and its order, the content, and the brief's palette (navy,
+graphite, emerald, cyan, violet, amber, red), now used one hue at a time. No images were generated
+and no story video was made.
+
 (Filled in as each phase lands: where each plugin was used and why.)

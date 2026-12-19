@@ -18,7 +18,7 @@ add({
   'learn.glossary': ['Glossary', 'शब्दकोश', 'Glossary'], 'learn.glossary.s': ['Every term the site uses, explained simply.', 'साइट के हर शब्द की आसान व्याख्या।', 'Site ke har word ki simple explanation.'],
   'learn.min': ['{n} min', '{n} मिनट', '{n} min'], 'learn.start': ['Start', 'शुरू करें', 'Shuru karo'], 'learn.review': ['Review', 'दोहराएँ', 'Review'],
   'learn.quiz': ['Check yourself', 'ख़ुद को जाँचें', 'Khud ko check karo'], 'learn.qn': ['Question {i} of {n}', '{n} में से प्रश्न {i}', 'Question {i} of {n}'],
-  'learn.right': ['Right!', 'सही!', 'Sahi!'], 'learn.wrong': ['Not quite.', 'पूरी तरह सही नहीं।', 'Bilkul sahi nahi.'],
+  'learn.right': ['Right', 'सही', 'Sahi'], 'learn.wrong': ['Not quite', 'पूरी तरह सही नहीं', 'Bilkul sahi nahi'],
   'learn.finish': ['Finish lesson', 'पाठ पूरा करें', 'Lesson poora karo'],
   'learn.done': ['Lesson complete', 'पाठ पूरा हुआ', 'Lesson complete'], 'learn.score': ['You got {s} of {n} right.', '{n} में से {s} सही।', '{n} mein se {s} sahi.'],
   'learn.next': ['Next lesson', 'अगला पाठ', 'Agla lesson'], 'learn.back': ['All lessons', 'सभी पाठ', 'Saare lessons'],
@@ -78,9 +78,9 @@ function index(v) {
   <div class="pagehead"><div><div class="eyebrow vi">${esc(t('nav.learn'))}</div><h1>${esc(t('learn.title'))}</h1><p>${esc(t('learn.sub'))}</p></div>
     <div class="row" style="gap:12px">${ringSVG(done / LESSONS.length, 76, 'var(--vi)', Math.round(done / LESSONS.length * 100) + '%')}<span class="small muted">${esc(t('learn.progress', {d: done, n: LESSONS.length}))}</span></div></div>
   <div class="lesson-grid">${LESSONS.map((l, i) => `<a class="card link tight" href="#/learn/${l.id}" style="text-decoration:none;color:inherit">
-    <div class="lesson"><div class="ico ${st.done[l.id] ? 'done' : ''}">${l.icon}</div><div class="grow"><div class="small faint">${i + 1} · ${esc(t('learn.min', {n: l.mins}))}</div><b>${esc(tri(l.title))}</b><div class="small muted">${esc(tri(l.blurb))}</div></div>${icon('right')}</div></a>`).join('')}</div>
+    <div class="lesson"><div class="ico ${st.done[l.id] ? 'done' : ''}">${icon(l.icon)}</div><div class="grow"><div class="small faint">${i + 1} · ${esc(t('learn.min', {n: l.mins}))}</div><b>${esc(tri(l.title))}</b><div class="small muted">${esc(tri(l.blurb))}</div></div>${icon('right')}</div></a>`).join('')}</div>
   <section class="section"><h2>${esc(t('learn.badges'))}</h2><p class="small muted">${esc(t('learn.badges.s'))}</p>
-    <div class="row" style="gap:14px;margin-top:10px">${badges.map(b => `<div class="badge ${b.on ? 'on' : ''}" title="${esc(tri(b.desc))}"><div class="b">${b.icon}</div><b style="color:var(--text)">${esc(tri(b.name))}</b><span>${esc(tri(b.desc))}</span></div>`).join('')}</div></section>
+    <div class="row" style="gap:14px;margin-top:10px">${badges.map(b => `<div class="badge ${b.on ? 'on' : ''}" title="${esc(tri(b.desc))}"><div class="b">${icon(b.icon)}</div><b style="color:var(--text)">${esc(tri(b.name))}</b><span>${esc(tri(b.desc))}</span></div>`).join('')}</div></section>
   <section class="section"><h2>${esc(t('learn.glossary'))}</h2><p class="small muted">${esc(t('learn.glossary.s'))}</p>
     <div class="chips" style="margin-top:10px">${Object.entries(GLOSSARY).map(([k, g]) => `<button class="chip" data-term="${k}">${esc(tri(g.n))}</button>`).join('')}</div></section>`;
   fillRings(v);
@@ -93,7 +93,7 @@ function player(v, L) {
     if (cleanup) { cleanup(); cleanup = null; }
     const step = phase === 'slides' ? i : n + q, total = n + L.quiz.length;
     v.innerHTML = `<div class="player stack">
-      <div class="row between"><a class="linkbtn" href="#/learn">${icon('left')}${esc(t('learn.back'))}</a><span class="small faint">${L.icon} ${esc(tri(L.title))}</span></div>
+      <div class="row between"><a class="linkbtn" href="#/learn">${icon('left')}${esc(t('learn.back'))}</a><span class="small faint row" style="gap:6px">${icon(L.icon)}${esc(tri(L.title))}</span></div>
       <div class="onb" style="position:static;background:none;overflow:visible"><div class="progress">${Array.from({length: total + 1}, (_, k) => `<i class="${k <= step ? 'on' : ''}"></i>`).join('')}</div></div>
       <div class="card slide" id="slide"></div></div>`;
     const el = v.querySelector('#slide');
@@ -122,8 +122,8 @@ function player(v, L) {
       const after = badgeState(extraBadges()), fresh = after.filter(b => b.on && !before.includes(b.id));
       for (const b of fresh) toast(esc(t('learn.newBadge', {b: tri(b.name)})), 'ok', 5000);
       const next = LESSONS[LESSONS.indexOf(L) + 1];
-      el.innerHTML = `<div style="text-align:center;padding:10px 0"><div style="font-size:48px">${L.icon}</div><h2 style="margin-top:8px">${esc(t('learn.done'))}</h2><p class="muted">${esc(t('learn.score', {s: score, n: L.quiz.length}))}</p>
-        ${fresh.length ? `<div class="row" style="justify-content:center;gap:14px;margin:12px 0">${fresh.map(b => `<div class="badge on"><div class="b">${b.icon}</div><b style="color:var(--text)">${esc(tri(b.name))}</b></div>`).join('')}</div>` : ''}
+      el.innerHTML = `<div style="text-align:center;padding:10px 0"><div class="lesson" style="justify-content:center"><div class="ico">${icon(L.icon)}</div></div><h2 style="margin-top:8px">${esc(t('learn.done'))}</h2><p class="muted">${esc(t('learn.score', {s: score, n: L.quiz.length}))}</p>
+        ${fresh.length ? `<div class="row" style="justify-content:center;gap:14px;margin:12px 0">${fresh.map(b => `<div class="badge on"><div class="b">${icon(b.icon)}</div><b style="color:var(--text)">${esc(tri(b.name))}</b></div>`).join('')}</div>` : ''}
         <div class="row" style="justify-content:center;margin-top:14px"><a class="btn ghost" href="#/learn">${esc(t('learn.back'))}</a>${next ? `<a class="btn primary" href="#/learn/${next.id}">${esc(t('learn.next'))}${icon('right')}</a>` : `<a class="btn primary" href="#/trade/demo">${esc(t('learn.practise'))}</a>`}</div></div>`;
     }
   };

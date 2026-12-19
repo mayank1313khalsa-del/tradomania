@@ -42,7 +42,7 @@ function shell() {
   <a href="#view" class="sr" style="position:absolute;left:8px;top:8px;z-index:100">Skip to content</a>
   <div class="app">
     <header class="topbar">
-      <a class="brand" href="#/home" aria-label="Tradomania home"><span class="logo">${icon('spark')}</span><span><b>Tradomania</b><i>3.0</i></span></a>
+      <a class="brand" href="#/home" aria-label="Tradomania home"><span class="logo">${icon('candle')}</span><span><b>Tradomania</b><i>3.0</i></span></a>
       <div class="statuspill" id="statuspill" aria-live="off"></div>
       <div class="modeswitch" role="group" aria-label="${esc(t('mode.label'))}" id="modesw">
         <button type="button" data-mode="beginner" aria-pressed="${s.mode === 'beginner'}">${esc(t('mode.beginner'))}</button>

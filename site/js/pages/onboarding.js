@@ -52,14 +52,14 @@ export function start() {
   const behind = [...document.body.children];   // keyboard and screen-reader focus stay in the setup until it closes
   for (const x of behind) x.inert = true;
   document.body.append(root);
-  const opt = (k, v, em) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${ans[k] === v}"><span class="em">${em}</span><div><b>${esc(t(`onb.${qid(k)}.${v}`))}</b><span>${esc(t(`onb.${qid(k)}.${v}.s`))}</span></div></button>`;
+  const opt = (k, v, em) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${ans[k] === v}"><span class="em">${icon(em)}</span><div><b>${esc(t(`onb.${qid(k)}.${v}`))}</b><span>${esc(t(`onb.${qid(k)}.${v}.s`))}</span></div></button>`;
   const qid = k => ({markets: 'q1', experience: 'q2', goal: 'q3'}[k]);
   const steps = [
     () => `<div class="illus" aria-hidden="true">${illus(0)}</div><h1>${esc(t('onb.welcome'))}</h1><p class="muted" style="font-size:16px">${esc(t('onb.intro'))}</p>
       <div class="banner ok">${icon('shield')}<div>${esc(t('c.paperOnly'))}</div></div>`,
-    () => `<h1>${esc(t('onb.q1'))}</h1><div class="choice">${opt('markets', 'india', '🇮🇳')}${opt('markets', 'crypto', '₿')}${opt('markets', 'both', '🌐')}</div>`,
-    () => `<h1>${esc(t('onb.q2'))}</h1><div class="choice">${opt('experience', 'beginner', '🌱')}${opt('experience', 'intermediate', '📈')}${opt('experience', 'experienced', '🧭')}</div>`,
-    () => `<h1>${esc(t('onb.q3'))}</h1><div class="choice">${opt('goal', 'learn', '📚')}${opt('goal', 'research', '🔬')}${opt('goal', 'practice', '🎯')}</div>`,
+    () => `<h1>${esc(t('onb.q1'))}</h1><div class="choice">${opt('markets', 'india', 'trend')}${opt('markets', 'crypto', 'block')}${opt('markets', 'both', 'globe')}</div>`,
+    () => `<h1>${esc(t('onb.q2'))}</h1><div class="choice">${opt('experience', 'beginner', 'book')}${opt('experience', 'intermediate', 'candle')}${opt('experience', 'experienced', 'target')}</div>`,
+    () => `<h1>${esc(t('onb.q3'))}</h1><div class="choice">${opt('goal', 'learn', 'learn')}${opt('goal', 'research', 'search')}${opt('goal', 'practice', 'trade')}</div>`,
     () => `<h1>${esc(t('onb.q4'))}</h1><p class="muted">${esc(t('onb.q4.s'))}</p>${ans.markets !== 'crypto' ? capBlock('india') : ''}${ans.markets !== 'india' ? capBlock('crypto') : ''}`,
     () => `<h1>${esc(t('onb.q5'))}</h1><div class="choice">${LANGS.map(([k, l]) => `<button type="button" data-k="lang" data-v="${k}" aria-pressed="${ans.lang === k}"><span class="em">${k === 'en' ? 'Aa' : k === 'hi' ? 'अ' : 'Hi'}</span><div><b>${l}</b><span>${k === 'hl' ? 'Hindi + English' : ''}</span></div></button>`).join('')}</div>
       <label class="field" style="margin-top:8px">${esc(t('onb.name'))}<input class="input" id="onbname" maxlength="40" autocomplete="given-name" value="${esc(ans.name)}"></label>`,
