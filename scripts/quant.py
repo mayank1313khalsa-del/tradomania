@@ -74,7 +74,7 @@ def to_tick(px, tick, mode="near"):
     if not (tick > 0):
         return px
     n = px / tick
-    n = math.floor(n + 1e-9) if mode == "down" else math.ceil(n - 1e-9) if mode == "up" else math.floor(n + 0.5)
+    n = math.floor(n + 1e-9) if mode == "down" else math.ceil(n - 1e-9) if mode == "up" else math.floor(n + 0.5 + 1e-9)
     dec = max(0, -int(math.floor(math.log10(tick) + 1e-12))) + 2
     return round(n * tick, dec)
 

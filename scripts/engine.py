@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""Tradomania engine: runs the 11 desks of the Day Trader skill on India (NSE) and crypto.
+"""Tradomania engine 3.0: research, forecasts and a public paper portfolio for NSE stocks and crypto.
 
-  python3 scripts/engine.py                # writes site/data/*.json, reads/writes state/*.json
+  python3 scripts/engine.py      # writes site/data/*.json, reads and writes state/*.json
 
-Desks, in order (the same chain as the setup guide):
-   1 Scanner       the repo's own trader-scanner (orb + daily) on the whole list
-   2 News          the repo's own trader-news (Google News / Yahoo headlines) for the candidates
-   3 Entry         opening range and first close above it, per symbol
-   4 Exit          stop and target for every pattern variant
-   5 Time Machine  bootstrap replays of the rest of the session (same time of day, last 60 days)
-                   and the same rule on every past session
-   6 Budget        position size from your max loss, budget and caps
-   7 Risk          PASS / BLOCK against every rule in trader/config.json
-   8 Broker        paper only: opens and manages simulated trades, keeps a public journal
-   9 Alerts        stops, targets, the bell, flat-by, new hits, volume spikes
-  10 Analyst       trend, momentum, volatility and 52-week range from daily bars
-  11 Big money     unusual volume versus the same time of day on past sessions
+Each run (GitHub Actions: every 5 minutes in NSE hours, hourly otherwise):
+   1 Data          5-minute and daily bars: Yahoo Finance for NSE, Binance spot (USDT) for crypto
+   2 Data checks   completed bars only; duplicates, order, future times, gaps, spikes, splits,
+                   staleness, a second provider for crypto; bad data is quarantined (dataqc.py)
+   3 Regimes       trend and volatility of each symbol and its market, from data before the day
+   4 Scanner       the repo's own trader-scanner (orb + daily) on the whole list
+   5 Rule evidence the breakout rule on every past session after every cost, its variant chosen
+                   walk-forward, pooled per market with a session bootstrap (strategies.py)
+   6 Triggers      today's opening range and the first completed bar that closes above it
+   7 Time Machine  block-bootstrap replays of the rest of the session for a fresh trigger
+   8 Gates, risk   every gate of docs/3.0/CALC_SPEC.md section 8; any failure is a rejection
+   9 Broker        paper only: fills with spread, slippage and charges; stops, targets, flat-by
+  10 Ledger        every forecast before its outcome, the outcome after, calibration scores
+  11 Context       alerts, analyst scorecards, unusual volume, headlines (never a signal)
 
-Free, unofficial Yahoo Finance data; it can lag. A simulation is not a prediction.
-Educational only. Not investment advice.
+scripts/engine_v2.py is the 2.0 engine, kept for rollback. Free, unofficial data; it can lag.
+A simulation is not a prediction. Educational only. Not investment advice. Never real money.
 """
 import concurrent.futures as cf
 import datetime as dt
@@ -31,45 +32,39 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from collections import Counter
 
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dataqc  # noqa: E402
+import ledger  # noqa: E402
+import quant  # noqa: E402
+import strategies as ST  # noqa: E402
+
+VERSION = "3.0.0"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "site", "data")
-STATE = os.path.join(ROOT, "state")
+STATE = os.environ.get("TM_STATE") or os.path.join(ROOT, "state")
 UA = {"User-Agent": "Mozilla/5.0 (tradomania engine)"}
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 UTC = dt.timezone.utc
 HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
-REPLAYS = int(os.environ.get("TM_REPLAYS", "20000"))       # per symbol, shared by all variants
-DEEP_REPLAYS = int(os.environ.get("TM_DEEP", "100000"))     # for the final candidates
+BINANCE = ["https://data-api.binance.vision/api/v3/", "https://api.binance.com/api/v3/"]
+REPLAYS = int(os.environ.get("TM_REPLAYS", "20000"))      # first batch of Time Machine paths
+DEEP_REPLAYS = int(os.environ.get("TM_DEEP", "100000"))    # most paths, added while the error is large
 SEED = 19
+FRESH_MIN = 10           # a trigger older than this when the engine sees it is not traded
+CHASE = 0.3              # skip when the price has run more than this share of the risk past the trigger
+RISK = {"max_open": 2, "weekly_loss_mult": 2.0, "max_dd_pct": 5.0, "shock_pct": {"india": 3.0, "crypto": 8.0},
+        "shock_max_pct": 3.0, "max_corr": 0.7, "max_adv_pct": 2.0, "sector_max": 1}
 LOG = []
 T0 = time.time()
 
 
 def log(desk, msg):
     LOG.append({"t": round(time.time() - T0, 2), "desk": desk, "msg": msg})
-    print("[%6.1fs] %-12s %s" % (time.time() - T0, desk, msg), flush=True)
-
-
-# ----------------------------------------------------------------- data
-def chart(sym, rng, interval):
-    q = urllib.parse.quote(sym)
-    last = None
-    for host in HOSTS:
-        for attempt in range(2):
-            url = "https://%s/v8/finance/chart/%s?range=%s&interval=%s" % (host, q, rng, interval)
-            try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
-                    res = json.load(r)["chart"]["result"]
-                if res:
-                    return res[0]
-            except Exception as e:
-                last = e
-                time.sleep(0.4 + attempt)
-    print("skip %s %s: %s" % (sym, interval, last), file=sys.stderr)
-    return None
+    print("[%6.1fs] %-13s %s" % (time.time() - T0, desk, msg), flush=True)
 
 
 def r(x, nd=2):
@@ -80,30 +75,97 @@ def nd_for(p):
     return 2 if not p or p >= 1 else 4 if p >= 0.01 else 8
 
 
-def group_days(res, tz):
-    ts = res.get("timestamp") or []
-    q = res["indicators"]["quote"][0]
-    days = {}
-    for i, t in enumerate(ts):
-        o, h, l, c = q["open"][i], q["high"][i], q["low"][i], q["close"][i]
-        if None in (o, h, l, c):
-            continue
-        w = dt.datetime.fromtimestamp(t, tz)
-        d = days.setdefault(w.strftime("%Y-%m-%d"), {"d": w.strftime("%Y-%m-%d"), "t": [], "b": [], "v": []})
-        m = w.hour * 60 + w.minute
-        m -= m % 5  # the live, unfinished bar carries the current time; put it in its 5-minute slot
-        if d["t"] and d["t"][-1] == m:
-            d["b"][-1] = [d["b"][-1][0], max(d["b"][-1][1], h), min(d["b"][-1][2], l), c]
-            d["v"][-1] += int(q["volume"][i] or 0)
-            continue
-        d["t"].append(m)
-        d["b"].append([o, h, l, c])
-        d["v"].append(int(q["volume"][i] or 0))
-    return [days[k] for k in sorted(days)]
+def hm(m):
+    h, mm = divmod(int(m), 60)
+    return "%d:%02d %s" % (h % 12 or 12, mm, "AM" if h < 12 else "PM")
 
 
-def quote(res):
-    m = res["meta"]
+def tmin(s):
+    h, m = (s or "0:0").split(":")
+    return int(h) * 60 + int(m)
+
+
+# ----------------------------------------------------------------- data
+def chart(sym, rng, interval):
+    q = urllib.parse.quote(sym)
+    last = None
+    for host in HOSTS:
+        for attempt in range(2):
+            url = "https://%s/v8/finance/chart/%s?range=%s&interval=%s" % (host, q, rng, interval)
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as resp:
+                    res = json.load(resp)["chart"]["result"]
+                if res:
+                    return res[0]
+            except Exception as e:
+                last = e
+                time.sleep(0.4 + attempt)
+    print("skip %s %s: %s" % (sym, interval, last), file=sys.stderr)
+    return None
+
+
+def binance(path, params):
+    q = urllib.parse.urlencode(params)
+    last = None
+    for base in BINANCE:
+        for attempt in range(2):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(base + path + "?" + q, headers=UA), timeout=20) as resp:
+                    return json.load(resp)
+            except Exception as e:
+                last = e
+                time.sleep(0.4 + attempt)
+    print("skip binance %s %s: %s" % (path, params.get("symbol", ""), last), file=sys.stderr)
+    return None
+
+
+def binance_chart(sym, days, interval="5m"):
+    """Binance spot klines (USDT pair) as a Yahoo-shaped chart result. Volume is the quote volume."""
+    step = {"5m": 300, "1d": 86400}[interval]
+    end = int(time.time() * 1000)
+    cur = end - days * 86400 * 1000
+    rows = {}
+    while cur < end:
+        k = binance("klines", {"symbol": sym + "USDT", "interval": interval, "startTime": cur, "limit": 1000})
+        if not k:
+            return None
+        for x in k:
+            rows[x[0]] = x
+        if len(k) < 1000:
+            break
+        cur = k[-1][0] + step * 1000
+    ks = [rows[t] for t in sorted(rows)]
+    if not ks:
+        return None
+    col = lambda i: [float(x[i]) for x in ks]
+    return {"meta": {"currency": "USDT", "symbol": sym + "USDT", "provider": "Binance spot"},
+            "timestamp": [x[0] // 1000 for x in ks],
+            "indicators": {"quote": [{"open": col(1), "high": col(2), "low": col(3), "close": col(4), "volume": col(7)}]}}
+
+
+def binance_rules(syms):
+    """Tick size and lot step per coin from Binance's exchange information, or {}."""
+    info = binance("exchangeInfo", {"symbols": json.dumps([s + "USDT" for s in syms], separators=(",", ":"))})
+    out = {}
+    for s in (info or {}).get("symbols", []):
+        f = {x["filterType"]: x for x in s.get("filters", [])}
+        out[s["baseAsset"]] = {"tick": float(f.get("PRICE_FILTER", {}).get("tickSize") or 0) or None,
+                               "step": float(f.get("LOT_SIZE", {}).get("stepSize") or 0) or None,
+                               "min_notional": float((f.get("NOTIONAL") or f.get("MIN_NOTIONAL") or {}).get("minNotional") or 0) or None}
+    return out
+
+
+def quote(res, days, partial):
+    """Last price and change. Yahoo gives the previous close; for Binance the change is over 24 hours."""
+    m = res.get("meta") or {}
+    if m.get("provider") == "Binance spot":
+        last = (partial or {}).get("b", [None] * 4)[3] if partial else (days[-1]["b"][-1][3] if days and days[-1]["b"] else None)
+        flat = [(d["d"], t, b) for d in days for t, b in zip(d["t"], d["b"])]
+        prev = flat[-288][2][3] if len(flat) >= 288 else (flat[0][2][0] if flat else None)
+        bars_today = days[-1]["b"] if days else []
+        return {"price": last, "prev": prev, "chg": (last / prev - 1) * 100 if last and prev else None,
+                "high": max([b[1] for b in bars_today] or [None]) if bars_today else None,
+                "low": min([b[2] for b in bars_today]) if bars_today else None, "vol": 0, "time": int(time.time())}
     price = m.get("regularMarketPrice")
     pct = m.get("regularMarketChangePercent")
     prev = m.get("chartPreviousClose") or m.get("previousClose")
@@ -114,34 +176,47 @@ def quote(res):
             "vol": m.get("regularMarketVolume") or 0, "time": m.get("regularMarketTime")}
 
 
-def daily_arrays(res):
+def daily_rows(res, tz):
+    """[(date, open, high, low, close, volume)] from a daily chart, complete rows only."""
+    if not res:
+        return []
+    ts = res.get("timestamp") or []
     q = res["indicators"]["quote"][0]
-    rows = [(c, h, l, v) for c, h, l, v in zip(q["close"], q["high"], q["low"], q["volume"]) if c is not None and h is not None and l is not None]
+    out = {}
+    for i, t in enumerate(ts):
+        o, h, l, c = q["open"][i], q["high"][i], q["low"][i], q["close"][i]
+        if None in (o, h, l, c):
+            continue
+        out[dt.datetime.fromtimestamp(t, tz).strftime("%Y-%m-%d")] = (o, h, l, c, float(q["volume"][i] or 0))
+    return [(d,) + out[d] for d in sorted(out)]
+
+
+def daily_arrays(rows):
     if not rows:
         return None
-    a = np.array(rows, dtype=float)
+    a = np.array([[x[4], x[2], x[3], x[5]] for x in rows], dtype=float)
     return {"c": a[:, 0], "h": a[:, 1], "l": a[:, 2], "v": a[:, 3]}
 
 
 def fetch(kind, item):
     if kind == "indices":
-        res = chart(item["sym"], "1d", "5m")
-        return kind, item, res, None, IST
+        daily = chart(item["sym"], "1y", "1d") if item["sym"] in ("^NSEI", "^INDIAVIX") else None
+        return kind, item, chart(item["sym"], "1d", "5m"), daily, IST, None
     if kind == "stocks":
-        y, tz, rng = item["sym"] + ".NS", IST, "60d"
-    else:
-        y, tz, rng = item["sym"] + "-USD", UTC, "30d"
-    res = chart(y, rng, "5m")
-    daily = chart(y, "1y", "1d")
-    return kind, item, res, daily, tz
+        y = item["sym"] + ".NS"
+        return kind, item, chart(y, "60d", "5m"), chart(y, "1y", "1d"), IST, None
+    res = binance_chart(item["sym"], 30, "5m")
+    if res:
+        return kind, item, res, binance_chart(item["sym"], 365, "1d"), UTC, chart(item["sym"] + "-USD", "1d", "5m")
+    y = item["sym"] + "-USD"     # Binance unreachable: Yahoo's USD price, flagged
+    return kind, item, chart(y, "30d", "5m"), chart(y, "1y", "1d"), UTC, None
 
 
 # ----------------------------------------------------------------- desks
 def run_skill(args, market):
     env = dict(os.environ, TRADER_MARKET=market)
-    cmd = [sys.executable] + args
     try:
-        p = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=900)
+        p = subprocess.run([sys.executable] + args, env=env, cwd=ROOT, capture_output=True, text=True, timeout=900)
         s = p.stdout.strip()
         return json.loads(s) if s.startswith("{") else None
     except Exception as e:
@@ -150,7 +225,7 @@ def run_skill(args, market):
 
 
 def analyst(D):
-    """Desk 10: trend, momentum, volatility and range from a year of daily closes."""
+    """Trend, momentum, volatility and range from a year of daily closes."""
     if not D or len(D["c"]) < 30:
         return None
     c, h, l = D["c"], D["h"], D["l"]
@@ -173,17 +248,13 @@ def analyst(D):
 
 
 def big_money(days, start):
-    """Desk 11: today's volume so far versus the same time of day on past sessions."""
-    if len(days) < 6:
+    """Today's volume so far versus the same time of day on past sessions."""
+    if len(days) < 6 or not days[-1]["t"]:
         return None
     today = days[-1]
-    if not today["t"]:
-        return None
     upto = today["t"][-1]
     now_vol = sum(today["v"])
-    past = []
-    for d in days[:-1][-20:]:
-        past.append(sum(v for t, v in zip(d["t"], d["v"]) if t <= upto))
+    past = [sum(v for t, v in zip(d["t"], d["v"]) if t <= upto) for d in days[:-1][-20:]]
     past = [p for p in past if p > 0]
     if not past:
         return None
@@ -191,232 +262,55 @@ def big_money(days, start):
     return {"ratio": r(now_vol / base if base else None), "today": now_vol, "usual": int(base), "upto": upto}
 
 
-def pool_ratios(days, full):
-    """Ratios [o,h,l,c] / previous close, keyed by minute of day, from full past sessions."""
-    by = {}
-    for d in days:
-        if len(d["b"]) < full - 1:
-            continue
-        b = d["b"]
-        for i in range(1, len(b)):
-            pc = b[i - 1][3]
-            if pc:
-                by.setdefault(d["t"][i], []).append([b[i][0] / pc, b[i][1] / pc, b[i][2] / pc, b[i][3] / pc])
-    return {k: np.array(v) for k, v in by.items()}
-
-
-def simulate(by, entry, minutes, n, rng):
-    """Bootstrap n paths of (high, low, close) per future bar, drawn from the same time of day +-2 bars."""
-    steps = []
-    for m in minutes:
-        cand = [by[k] for k in range(m - 10, m + 11, 5) if k in by]
-        if cand:
-            steps.append(np.concatenate(cand))
-    if not steps:
+def regime_at(rows, before):
+    """Trend and volatility from daily rows dated before `before` (nothing from that day or later)."""
+    rows = [x for x in rows if x[0] < before]
+    if len(rows) < 60:
         return None
-    H = np.empty((n, len(steps)))
-    L = np.empty((n, len(steps)))
-    C = np.empty((n, len(steps)))
-    p = np.full(n, entry, dtype=float)
-    for j, pool in enumerate(steps):
-        pick = pool[rng.integers(0, len(pool), n)]
-        H[:, j] = p * pick[:, 1]
-        L[:, j] = p * pick[:, 2]
-        p = p * pick[:, 3]
-        C[:, j] = p
-    return H, L, C
+    c = [x[4] for x in rows]
+    h = [x[2] for x in rows]
+    lo = [x[3] for x in rows]
+    sma20, sma50, sma20_prev = sum(c[-20:]) / 20, sum(c[-50:]) / 50, sum(c[-25:-5]) / 20
+    slope = sma20 / sma20_prev - 1
+    trend = "up" if c[-1] > sma20 > sma50 and slope > 0 else "down" if c[-1] < sma20 < sma50 and slope < 0 else "range"
+    trs = [max(h[i] - lo[i], abs(h[i] - c[i - 1]), abs(lo[i] - c[i - 1])) / c[i - 1] for i in range(1, len(c))]
+    atr = [sum(trs[i - 13:i + 1]) / 14 for i in range(13, len(trs))]
+    hist = atr[-250:]
+    rank = sum(1 for x in hist if x <= atr[-1]) / len(hist)
+    return {"trend": trend, "vol": "low" if rank < 0.3 else "high" if rank > 0.7 else "normal",
+            "atr_pct": round(atr[-1] * 100, 3), "vol_rank": round(rank, 3), "slope20_pct": round(slope * 100, 3)}
 
 
-def evaluate(H, L, C, entry, stop, target):
-    """Stop first, then target, bar by bar (a bar touching both counts as the stop)."""
-    n, k = C.shape
-    hs = L <= stop
-    ht = H >= target
-    first_s = np.where(hs.any(1), hs.argmax(1), k)
-    first_t = np.where(ht.any(1), ht.argmax(1), k)
-    stop_first = (first_s <= first_t) & (first_s < k)
-    tgt_first = (first_t < first_s)
-    neither = ~stop_first & ~tgt_first
-    risk = entry - stop
-    R = np.where(stop_first, -1.0, np.where(tgt_first, (target - entry) / risk, (C[:, -1] - entry) / risk))
-    return {"tf": float(tgt_first.mean()), "sf": float(stop_first.mean()), "nei": float(neither.mean()),
-            "ev": float(R.mean()), "R": R}
-
-
-def verdict(tf, sf, tR):
-    side = tf + sf
-    if side <= 0:
-        return "Too few replays hit either side"
-    share, be = tf / side * 100, 100 / (1 + tR)
-    a = share - be
-    if abs(a) < 5:
-        return "Close to a coin flip" if tR == 1 else "Close to break-even"
-    return ("Leans toward the " if abs(a) < 15 else "Strongly toward the ") + ("target" if a > 0 else "stop")
-
-
-def history(days, full, start, or_min, until, stop_kind, stop_val, tR, mode, at_min, win_a, win_b):
-    """The same rule on every past full session: what really happened."""
-    res = {"fired": 0, "t": 0, "s": 0, "n": 0, "R": 0.0}
-    for d in days:
-        if len(d["b"]) < full - 1:
-            continue
-        b, t = d["b"], d["t"]
-        orb = [x for x, m in zip(b, t) if m < start + or_min]
-        if not orb:
-            continue
-        hi, lo = max(x[1] for x in orb), min(x[2] for x in orb)
-        ei = -1
-        if mode == "orb":
-            for i in range(len(b)):
-                end = t[i] + 5
-                if t[i] < start + or_min or end > win_b:
-                    continue
-                if end >= win_a and b[i][3] > hi:
-                    ei = i
-                    break
-        else:  # enter at the same time of day as now
-            for i in range(len(b)):
-                if t[i] + 5 >= at_min:
-                    ei = i
-                    break
-        if ei < 0:
-            continue
-        e = b[ei][3]
-        s = (hi + lo) / 2 if stop_kind == "or_mid" else lo if stop_kind == "or_low" else e * (1 - stop_val / 100)
-        if e - s <= 0:
-            continue
-        tg = e + tR * (e - s)
-        res["fired"] += 1
-        out = 0
-        last = e
-        for j in range(ei + 1, len(b)):
-            if t[j] + 5 > until:
-                break
-            last = b[j][3]
-            if b[j][2] <= s:
-                out = -1
-                break
-            if b[j][1] >= tg:
-                out = 1
-                break
-        if out == 1:
-            res["t"] += 1
-            res["R"] += tR
-        elif out == -1:
-            res["s"] += 1
-            res["R"] -= 1
-        else:
-            res["n"] += 1
-            res["R"] += (last - e) / (e - s)
-    res["avgR"] = r(res["R"] / res["fired"], 3) if res["fired"] else None
-    res["R"] = r(res["R"], 2)
-    return res
-
-
-def size(rules, entry, stop, crypto):
-    risk = entry - stop
-    budget = float(rules["budget"])
-    avail = budget * (1 - float(rules.get("cash_buffer_pct", 0)) / 100)
-    cap = min(float(rules["max_loss_per_trade_usd"]) / risk,
-              budget * float(rules.get("max_position_pct", 100)) / 100 / entry,
-              float(rules.get("max_order_usd") or 1e18) / entry, avail / entry)
-    qty = math.floor(cap * 1e6) / 1e6 if crypto else math.floor(cap)
-    return max(qty, 0)
-
-
-def hm(m):
-    h, mm = divmod(int(m), 60)
-    return "%d:%02d %s" % (h % 12 or 12, mm, "AM" if h < 12 else "PM")
-
-
-def tmin(s):
-    h, m = (s or "0:0").split(":")
-    return int(h) * 60 + int(m)
-
-
-# ----------------------------------------------------------------- main per-symbol pipeline
-def tm_symbol(sym, kind, days, rules, now_min, in_session, scan_hit, n, rng, deep=False):
-    crypto = kind == "crypto"
-    start, full, or_min = (0, 288, 15) if crypto else (555, 75, 15)
-    win_a, win_b = tmin(rules["no_entries_before"]), tmin(rules["no_entries_after"])
-    until = tmin(rules["flat_by"])
-    past = days[:-1]
-    if len([d for d in past if len(d["b"]) >= full - 1]) < 15:
+def corr_daily(a, b, n=60):
+    """Correlation of daily returns over the last n common days, or None."""
+    da = {x[0]: x[4] for x in a}
+    db = {x[0]: x[4] for x in b}
+    common = sorted(set(da) & set(db))[-(n + 1):]
+    if len(common) < 20:
         return None
-    by = pool_ratios(past, full)
-    today = days[-1]
-    if in_session and today["b"] and win_a <= now_min <= win_b:
-        mode, entry_min = "now", today["t"][-1] + 5
-        entry = today["b"][-1][3]
-        orb = [x for x, m in zip(today["b"], today["t"]) if m < start + or_min]
-        OR = (max(x[1] for x in orb), min(x[2] for x in orb)) if orb else None
-    else:  # plan for the next session's first entry window
-        mode, entry_min = "next", win_a
-        entry = (today["b"][-1][3] if today["b"] else None)
-        OR = None
-    if not entry:
+    ra = np.diff(np.log([da[d] for d in common]))
+    rb = np.diff(np.log([db[d] for d in common]))
+    if ra.std() == 0 or rb.std() == 0:
         return None
-    minutes = list(range(entry_min, until, 5))
-    if len(minutes) < 3:
-        return None
-    sim = simulate(by, entry, minutes, n, rng)
-    if not sim:
-        return None
-    H, L, C = sim
-    variants = []
-    stops = [("pct", 0.5), ("pct", 1.0), ("pct", 1.5)]
-    if OR and OR[1] < entry:
-        stops = [("or_mid", None), ("or_low", None)] + stops
-    for sk, sv in stops:
-        stop = (OR[0] + OR[1]) / 2 if sk == "or_mid" else OR[1] if sk == "or_low" else entry * (1 - sv / 100)
-        if entry - stop <= 0:
-            continue
-        for tR in (1.0, 1.5, 2.0):
-            target = entry + tR * (entry - stop)
-            e = evaluate(H, L, C, entry, stop, target)
-            hist = history(past, full, start, or_min, until, sk, sv or 1.0, tR,
-                           "orb" if sk.startswith("or") else "time", entry_min, win_a, win_b)
-            variants.append({"stop_kind": sk, "stop_pct": sv, "tR": tR, "entry": entry, "stop": stop, "target": target,
-                             "tf": e["tf"], "sf": e["sf"], "nei": e["nei"], "ev": e["ev"], "hist": hist,
-                             "_R": e["R"]})
-    if not variants:
-        return None
-    # best variant: replay EV, nudged toward what really happened on past sessions
-    def score(v):
-        h = v["hist"]
-        hev = h["avgR"] if h["avgR"] is not None and h["fired"] >= 8 else 0
-        return v["ev"] * 0.7 + hev * 0.3
-    best = max(variants, key=score)
-    out = {"mode": mode, "entry_min": entry_min, "until": until, "replays": n, "variants_tested": len(variants),
-           "sessions": len([d for d in past if len(d["b"]) >= full - 1]), "OR": [r(OR[0], 6), r(OR[1], 6)] if OR else None}
-    nd = nd_for(entry)
-    out["best"] = {k: (r(v, nd) if k in ("entry", "stop", "target") else r(v, 4) if isinstance(v, float) else v)
-                   for k, v in best.items() if not k.startswith("_")}
-    out["best"]["verdict"] = verdict(best["tf"], best["sf"], best["tR"])
-    out["best"]["score"] = r(score(best), 4)
-    out["table"] = [{"stop": ("OR mid" if v["stop_kind"] == "or_mid" else "OR low" if v["stop_kind"] == "or_low" else "%.1f%%" % v["stop_pct"]),
-                     "tR": v["tR"], "tf": r(v["tf"], 3), "sf": r(v["sf"], 3), "ev": r(v["ev"], 3),
-                     "hist_fired": v["hist"]["fired"], "hist_avgR": v["hist"]["avgR"]} for v in variants]
-    if deep:
-        # fan chart: percentile bands of the close and 40 sample paths, for the page
-        idx = np.linspace(0, C.shape[1] - 1, min(C.shape[1], 40)).astype(int)
-        Cs = C[:, idx]
-        out["fan"] = {"minutes": [minutes[i] + 5 for i in idx],
-                      "p5": [r(x, nd) for x in np.percentile(Cs, 5, 0)], "p25": [r(x, nd) for x in np.percentile(Cs, 25, 0)],
-                      "p50": [r(x, nd) for x in np.percentile(Cs, 50, 0)], "p75": [r(x, nd) for x in np.percentile(Cs, 75, 0)],
-                      "p95": [r(x, nd) for x in np.percentile(Cs, 95, 0)],
-                      "paths": [[r(x, nd) for x in Cs[i]] for i in range(0, min(len(Cs), 40))]}
-        Rb = best["_R"]
-        hist_bins = np.histogram(np.clip(Rb, -1.5, best["tR"] + 0.5), bins=24)
-        out["hist_R"] = {"counts": [int(x) for x in hist_bins[0]], "edges": [r(x, 3) for x in hist_bins[1]]}
-    return out
+    return float(np.corrcoef(ra, rb)[0, 1])
 
 
+# ----------------------------------------------------------------- headlines: context and a veto, never a score
 NEG = re.compile(r"\b(cut|cuts|downgrade|falls?|fell|slump|slumps|plunge|probe|loss|losses|sell|penalty|fraud|raid|weak|drop|drops|decline|declines|lower|resign|default|ban)\b", re.I)
 POS = re.compile(r"\b(raise[sd]?|upgrade[sd]?|beat|beats|surge[sd]?|gain[s]?|jump[s]?|record|wins?|order[s]?|rall(y|ies)|soar[s]?|buy|strong|approval|approves|profit|higher|expands?|bags?)\b", re.I)
-
-
 JUNK = re.compile(r"exchange rate|converter|calculator|price prediction|live price|to [A-Z]{2,10} -", re.I)
+EVENTS = [
+    ("results", re.compile(r"\b(q[1-4]|quarter|results?|earnings|net profit|revenue|ebitda|guidance)\b", re.I)),
+    ("rating", re.compile(r"\b(upgrade|downgrade|target price|rating|brokerage|overweight|underweight|outperform)\b", re.I)),
+    ("deal", re.compile(r"\b(order|contract|acquisition|acquire|merger|stake|deal|partnership|bags|wins)\b", re.I)),
+    ("regulatory", re.compile(r"\b(sebi|rbi|government|ministry|regulator|policy|ban|probe|investigation|sec)\b", re.I)),
+    ("management", re.compile(r"\b(ceo|cfo|md|chairman|resign|appoint|steps down|board)\b", re.I)),
+    ("corporate action", re.compile(r"\b(dividend|split|bonus|buyback|rights issue|record date|ex-date)\b", re.I)),
+    ("legal", re.compile(r"\b(court|lawsuit|penalty|fine|tribunal|nclt|fraud|raid)\b", re.I)),
+    ("security", re.compile(r"\b(hack|exploit|breach|stolen)\b", re.I)),
+]
+SEVERE = re.compile(r"\b(fraud|raid|default|insolven\w*|bankrupt\w*|halt(ed)?|suspend\w*|delist\w*|ban(ned)?|resign\w*|hack(ed)?|exploit\w*|nclt|sebi order|probe)\b", re.I)
+TIER1 = re.compile(r"reuters|bloomberg|economic times|livemint|mint|business standard|moneycontrol|cnbc|ndtv profit|hindu businessline|financial express|bse|nse|coindesk|the block", re.I)
 
 
 def sentiment(title):
@@ -424,7 +318,28 @@ def sentiment(title):
     return 1 if p > n else -1 if n > p else 0
 
 
-# ----------------------------------------------------------------- paper broker
+def classify(title):
+    for name, rx in EVENTS:
+        if rx.search(title):
+            return name
+    return "other"
+
+
+def norm_title(t):
+    return re.sub(r"[^a-z0-9 ]", "", (t or "").lower())[:90]
+
+
+def hours_ago(iso, now_utc):
+    try:
+        t = dt.datetime.fromisoformat((iso or "").replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=UTC)
+        return (now_utc - t).total_seconds() / 3600
+    except Exception:
+        return None
+
+
+# ----------------------------------------------------------------- state
 def load_state(name, default):
     try:
         with open(os.path.join(STATE, name)) as fh:
@@ -433,8 +348,14 @@ def load_state(name, default):
         return default
 
 
-# Estimated charges, the same schedule as the site (site/js/core/fin.js, checked 2026-12-18):
-# India intraday at a typical discount broker, crypto at a standard 0.1 % spot fee.
+def save_state(name, obj):
+    with open(os.path.join(STATE, name), "w") as fh:
+        json.dump(obj, fh, separators=(",", ":"))
+
+
+# ----------------------------------------------------------------- paper broker
+# The 2.0 charge schedule with its (crypto, side, qty, price) signature, kept for positions opened
+# under 2.0: they close under the rules they were opened with. New positions use quant.py.
 INDIA_COSTS = {"brokerage_pct": 0.0003, "brokerage_cap": 20.0, "stt_sell_pct": 0.00025, "stamp_buy_pct": 0.00003,
                "exchange_pct": 0.0000297, "sebi_pct": 0.000001, "gst_pct": 0.18}
 CRYPTO_FEE_PCT = 0.001
@@ -460,13 +381,14 @@ def round_trip_costs(crypto, qty, entry, exit_px):
     return round(fill_costs(crypto, "buy", qty, entry) + fill_costs(crypto, "sell", qty, exit_px), 4)
 
 
-def exit_from_bars(p, bars, flat):
+def exit_from_bars(p, bars, flat, gap_target=False):
     """Where a position's bracket closed, from the 5-minute bars of its own day.
 
-    Only bars that start at or after the entry (the close of the bar it was opened on) count, so
-    nothing that happened before the entry can stop it out or reach the target. The stop is checked
-    first on every bar. A bar that opens below the stop fills at that open (a gap), not at the stop.
-    The target fills at the target. Returns (price, why) or (None, None)."""
+    Only bars that start after the bar the entry was made in count, so nothing that happened before
+    the entry can stop it out or reach the target. The stop is checked first on every bar. A bar
+    that opens below the stop gives that open (a gap), not the stop. The target gives the target,
+    or with gap_target the open when the bar opened above it. Returns (price, why) or (None, None).
+    The price is the trigger reference: the 3.0 broker then applies the market sell's spread."""
     if not bars:
         return None, None
     start = p["opened_min"] + 5
@@ -479,7 +401,7 @@ def exit_from_bars(p, bars, flat):
             px = min(p["stop"], bar[0])
             return px, ("Stop hit at %s" % hm(t + 5)) + (" (opened below the stop)" if px < p["stop"] else "")
         if bar[1] >= p["target"]:
-            return p["target"], "Target hit at %s" % hm(t + 5)
+            return (max(p["target"], bar[0]) if gap_target else p["target"]), "Target hit at %s" % hm(t + 5)
     return None, None
 
 
@@ -494,45 +416,119 @@ def flat_price(p, bars, flat):
     return px
 
 
-def broker(book, picks, prices, bars_by_day, rules, now_local, today_key, crypto, in_session, events):
-    """Desk 8: paper only. Opens the top picks that PASS, manages stops/targets/flat-by from 5-minute bars.
+def curve_drawdown(book):
+    """Largest fall of equity from an earlier peak, in money."""
+    peak = book.get("start", 0)
+    dd = 0.0
+    for _, eq in book.get("curve", []):
+        peak = max(peak, eq)
+        dd = max(dd, peak - eq)
+    return dd
 
-    bars_by_day: {sym: {day: {"t": [...], "b": [...]}}} for the last sessions, so a position is
-    always judged on the bars of the day it was opened. Estimated costs come off the cash."""
+
+def book_peak(book):
+    return max([book.get("start", 0)] + [x[1] for x in book.get("curve", [])])
+
+
+def risk_engine(book, cand, rules, market, now_local, ctx):
+    """The independent risk veto for one candidate against the book. Every check must pass; a score
+    or a forecast cannot override it. Returns [{"code", "ok", "text"}]."""
+    cur = "$" if market == "crypto" else "₹"
+    pl = cand["plan"]
+    max_loss = float(rules["max_loss_per_trade_usd"])
+    loss_at_stop = pl["loss_net"]
+    day = book["days"].get(now_local.strftime("%Y-%m-%d"), {"trades": 0, "pnl": 0.0})
+    monday = (now_local - dt.timedelta(days=now_local.weekday())).strftime("%Y-%m-%d")
+    week_pnl = sum(v["pnl"] for k, v in book["days"].items() if k >= monday)
+    eq = book.get("equity", book["cash"])
+    peak = book_peak(book)
+    dd_pct = (peak - eq) / book["start"] * 100 if book.get("start") else 0
+    held = [p for p in book["open"]]
+    cost_total = pl["entry_fill"] * pl["qty"] + pl["entry_costs"]
+    shock = RISK["shock_pct"][market] / 100
+    shock_loss = sum(p["qty"] * p.get("last", p["entry"]) * shock for p in held) + pl["qty"] * pl["ref"] * shock
+    sector = cand.get("sector")
+    same_sector = [p for p in held if p.get("sector") and p.get("sector") == sector and market == "india"]
+    corr = [(p["sym"], ctx["corr"](cand["sym"], p["sym"])) for p in held]
+    corr_hi = [(s, c) for s, c in corr if c is not None and c > RISK["max_corr"]]
+    adv = ctx.get("adv")
+    paused = ctx.get("pause") or {}
+    checks = [
+        ("pause", not paused.get("paused"), "Emergency pause off" if not paused.get("paused") else "Emergency pause on: %s" % paused.get("reason", "set by the owner")),
+        ("stop", pl["stop"] < pl["ref"], "Stop below the entry"),
+        ("loss", loss_at_stop <= max_loss + 1e-9, "Loss at the stop with costs %s%.2f within %s%.2f" % (cur, loss_at_stop, cur, max_loss)),
+        ("rr", pl["tR"] >= float(rules.get("min_reward_risk", 1)) - 1e-9, "Reward to risk %.1f (%.2f after costs), minimum %.1f" % (pl["tR"], pl["rr_net"], float(rules.get("min_reward_risk", 1)))),
+        ("trades", day["trades"] < int(rules["max_trades_per_day"]), "%d of %d trades today" % (day["trades"], int(rules["max_trades_per_day"]))),
+        ("daily", -day["pnl"] + loss_at_stop <= float(rules["max_daily_loss_usd"]) + 1e-9,
+         "Today's loss %s%.2f plus this stop stays within %s%.2f" % (cur, max(0, -day["pnl"]), cur, float(rules["max_daily_loss_usd"]))),
+        ("weekly", -week_pnl + loss_at_stop <= RISK["weekly_loss_mult"] * float(rules["max_daily_loss_usd"]) + 1e-9,
+         "This week's loss %s%.2f plus this stop within %s%.2f" % (cur, max(0, -week_pnl), cur, RISK["weekly_loss_mult"] * float(rules["max_daily_loss_usd"]))),
+        ("drawdown", dd_pct < RISK["max_dd_pct"], "Drawdown from the peak %.2f%% below %.1f%%" % (dd_pct, RISK["max_dd_pct"])),
+        ("open", len(held) < RISK["max_open"], "%d of %d positions open" % (len(held), RISK["max_open"])),
+        ("cash", cost_total <= book["cash"] * (1 - float(rules.get("cash_buffer_pct", 0)) / 100) + 1e-9,
+         "Cost %s%.2f within the cash after the buffer" % (cur, cost_total)),
+        ("sector", len(same_sector) < RISK["sector_max"], "No other open position in %s" % sector if not same_sector else "Already holding %s in %s" % (same_sector[0]["sym"], sector)),
+        ("correlation", not corr_hi, "Not closely correlated with an open position" if not corr_hi else "Moves with %s (correlation %.2f)" % corr_hi[0]),
+        ("liquidity", adv is None or cost_total <= adv * RISK["max_adv_pct"] / 100,
+         "Order is %.2f%% of the average daily traded value" % (cost_total / adv * 100) if adv else "Average daily traded value unknown"),
+        ("shock", shock_loss <= book["start"] * RISK["shock_max_pct"] / 100,
+         "A sudden %.0f%% drop in everything held would cost %s%.2f, within %.0f%% of capital" % (shock * 100, cur, shock_loss, RISK["shock_max_pct"])),
+        ("adding", cand["sym"] not in {p["sym"] for p in held}, "Not adding to an open position"),
+        ("paper", rules.get("paper", True), "Paper trading only"),
+    ]
+    return [{"code": c, "ok": bool(ok), "text": tx} for c, ok, tx in checks]
+
+
+def broker(book, picks, prices, bars_by_day, rules, now_local, today_key, crypto, in_session, events, ctx=None):
+    """Paper only. Manages open positions from 5-minute bars (stop first, gaps, flat-by) and opens
+    the candidates that passed every gate and the risk engine. Positions opened by 3.0 carry
+    "exec": they fill with spread and slippage and pay charges at each fill (quant.py). Positions
+    opened by 2.0 close as 2.0 did, at the exact level, with charges at the close."""
+    market = "crypto" if crypto else "india"
     cur = "$" if crypto else "₹"
+    ctx = ctx or {}
     book.setdefault("cash", float(rules["budget"]))
     book.setdefault("start", float(rules["budget"]))
-    book.setdefault("open", [])
-    book.setdefault("closed", [])
-    book.setdefault("curve", [])
-    book.setdefault("days", {})
+    for k, v in (("open", []), ("closed", []), ("curve", []), ("days", {})):
+        book.setdefault(k, v)
     now_min = now_local.hour * 60 + now_local.minute
     flat = tmin(rules["flat_by"])
-    # manage open positions
     still = []
     for p in book["open"]:
         sym = p["sym"]
         bars = (bars_by_day.get(sym) or {}).get(p["day"])
-        exit_px, why = exit_from_bars(p, bars, flat)
-        if exit_px is None and (p["day"] != today_key or now_min >= flat):
+        v3 = bool(p.get("exec"))
+        ref_px, why = exit_from_bars(p, bars, flat, gap_target=v3)
+        kind = "stop" if why and why.startswith("Stop") else "target" if why else None
+        if ref_px is None and (p["day"] != today_key or now_min >= flat):
             fp = flat_price(p, bars, flat)
             if fp is not None:
-                exit_px, why = fp, "Closed at the flat-by time %s" % hm(flat)
+                ref_px, why, kind = fp, "Closed at the flat-by time %s" % hm(flat), "time"
             else:
-                exit_px, why = prices.get(sym, p["entry"]), "Closed after the flat-by time %s at the last price" % hm(flat)
-        if exit_px is None:
+                ref_px, why, kind = prices.get(sym, p["entry"]), "Closed after the flat-by time %s at the last price" % hm(flat), "time"
+        if ref_px is None:
             p["last"] = prices.get(sym, p["entry"])
             p["upnl"] = round((p["last"] - p["entry"]) * p["qty"], 2)
             still.append(p)
             continue
-        pnl = round((exit_px - p["entry"]) * p["qty"], 2)
-        costs = round_trip_costs(crypto, p["qty"], p["entry"], exit_px)
+        if v3:
+            liq, tick = p.get("liq"), p.get("tick")
+            x = ref_px if kind == "target" else quant.market_fill(market, "sell", p["qty"], ref_px, liq, tick)
+            x_costs = quant.fill_costs(market, "sell", p["qty"], x)
+            pnl = round((x - p["entry"]) * p["qty"], 4)
+            costs = round(p.get("entry_costs", 0) + x_costs, 4)
+            book["cash"] += x * p["qty"] - x_costs
+            exit_px = x
+        else:
+            exit_px = ref_px
+            pnl = round((exit_px - p["entry"]) * p["qty"], 2)
+            costs = round_trip_costs(crypto, p["qty"], p["entry"], exit_px)
+            book["cash"] += exit_px * p["qty"] - costs
         net = round(pnl - costs, 2)
-        risk = (p["entry"] - p["stop"]) * p["qty"]
-        rr = (exit_px - p["entry"]) / (p["entry"] - p["stop"])
-        book["cash"] += exit_px * p["qty"] - costs
-        c = dict(p, exit=exit_px, pnl=pnl, costs=costs, net=net, R=round(rr, 2), R_net=round(net / risk, 2) if risk > 0 else None,
-                 why_exit=why, closed_at=now_local.isoformat(timespec="minutes"))
+        risk = (p.get("ref", p["entry"]) - p["stop"]) * p["qty"]
+        rr = (exit_px - p.get("ref", p["entry"])) / (p.get("ref", p["entry"]) - p["stop"])
+        c = dict(p, exit=r(exit_px, 8), exit_kind=kind, pnl=round(pnl, 2), costs=round(costs, 4), net=net, R=round(rr, 2),
+                 R_net=round(net / risk, 2) if risk > 0 else None, why_exit=why, closed_at=now_local.isoformat(timespec="minutes"))
         c.pop("last", None)
         c.pop("upnl", None)
         book["closed"].append(c)
@@ -541,33 +537,39 @@ def broker(book, picks, prices, bars_by_day, rules, now_local, today_key, crypto
         events.append({"kind": "exit", "sym": sym, "text": "%s %s: %s, %s%s after estimated costs (%+.2fR before costs)" % (
             "Sold", sym, why, "+" if net >= 0 else "−", cur + format(abs(net), ",.2f"), rr)})
     book["open"] = still
-    # open new ones
     day = book["days"].setdefault(today_key, {"trades": 0, "pnl": 0.0})
     win_a, win_b = tmin(rules["no_entries_before"]), tmin(rules["no_entries_after"])
-    if in_session and win_a <= now_min <= win_b:
-        held = {p["sym"] for p in book["open"]} | {c["sym"] for c in book["closed"] if c["day"] == today_key}
-        for pk in picks:
-            if day["trades"] >= int(rules["max_trades_per_day"]):
-                break
-            if -day["pnl"] >= float(rules["max_daily_loss_usd"]):
-                events.append({"kind": "risk", "sym": "", "text": "Daily loss limit reached; no new paper trades today"})
-                break
-            if pk["sym"] in held or pk["risk"]["verdict"] != "PASS" or pk["plan"]["qty"] <= 0:
-                continue
-            if pk["tm"]["best"]["ev"] <= 0:
-                continue
-            pl = pk["plan"]
-            cost = pl["entry"] * pl["qty"]
-            if cost > book["cash"]:
-                continue
-            book["cash"] -= cost
-            day["trades"] += 1
-            book["open"].append({"sym": pk["sym"], "name": pk["name"], "day": today_key, "opened_min": pk["tm"]["entry_min"] - 5,
-                                 "opened_at": now_local.isoformat(timespec="minutes"), "entry": pl["entry"], "stop": pl["stop"],
-                                 "target": pl["target"], "qty": pl["qty"], "score": pk["score"], "why": pk["why"][:4],
-                                 "odds": {"tf": pk["tm"]["best"]["tf"], "sf": pk["tm"]["best"]["sf"], "ev": pk["tm"]["best"]["ev"]}})
-            events.append({"kind": "entry", "sym": pk["sym"], "text": "Paper buy %s %s at %s%s, stop %s, target %s" % (
-                pl["qty"], pk["sym"], cur, format(pl["entry"], ","), format(pl["stop"], ","), format(pl["target"], ","))})
+    held_today = {p["sym"] for p in book["open"]} | {c["sym"] for c in book["closed"] if c["day"] == today_key}
+    for pk in picks:
+        if pk.get("decision", {}).get("stage") != "risk":
+            continue                                  # rejected earlier, or not a fresh trigger
+        if not (in_session and win_a <= now_min <= win_b):
+            pk["decision"] = {"taken": False, "stage": "window", "reasons": ["Outside the entry window"]}
+            continue
+        if pk["sym"] in held_today:
+            pk["decision"] = {"taken": False, "stage": "risk", "reasons": ["Already traded %s today" % pk["sym"]]}
+            continue
+        book["equity"] = book["cash"] + sum(prices.get(p["sym"], p["entry"]) * p["qty"] for p in book["open"])
+        checks = risk_engine(book, pk, rules, market, now_local, dict(ctx, adv=pk.get("adv")))
+        pk["risk"] = {"verdict": "PASS" if all(c["ok"] for c in checks) else "BLOCK", "checks": checks}
+        if pk["risk"]["verdict"] != "PASS":
+            pk["decision"] = {"taken": False, "stage": "risk", "reasons": [c["text"] for c in checks if not c["ok"]]}
+            continue
+        pl = pk["plan"]
+        book["cash"] -= pl["entry_fill"] * pl["qty"] + pl["entry_costs"]
+        day["trades"] += 1
+        held_today.add(pk["sym"])
+        nd = nd_for(pl["ref"])
+        book["open"].append({"sym": pk["sym"], "name": pk["name"], "sector": pk.get("sector"), "day": today_key,
+                             "opened_min": pl["entry_min"] - 5, "opened_at": now_local.isoformat(timespec="minutes"),
+                             "ref": pl["ref"], "entry": pl["entry_fill"], "stop": pl["stop"], "target": pl["target"],
+                             "qty": pl["qty"], "entry_costs": round(pl["entry_costs"], 4), "exec": quant.VERSION,
+                             "strategy": ST.ORB_VERSION, "variant": pl["variant"], "liq": pl.get("liq"), "tick": pl.get("tick"),
+                             "forecast": pk.get("forecast_id"), "why": pk["why"][:4],
+                             "odds": {"tf": r(pk["tm"]["tf"], 4), "sf": r(pk["tm"]["sf"], 4), "ev": r(pk["tm"]["ev_net"], 4)}})
+        pk["decision"] = {"taken": True, "stage": "broker", "reasons": []}
+        events.append({"kind": "entry", "sym": pk["sym"], "text": "Paper buy %s %s at %s%s (fill with spread and slippage), stop %s, target %s" % (
+            pl["qty"], pk["sym"], cur, format(pl["entry_fill"], ",.%df" % max(nd, 2)), format(pl["stop"], ","), format(pl["target"], ","))})
     equity = book["cash"] + sum(prices.get(p["sym"], p["entry"]) * p["qty"] for p in book["open"])
     book["equity"] = round(equity, 2)
     book["curve"].append([now_local.isoformat(timespec="minutes"), round(equity, 2)])
@@ -579,8 +581,97 @@ def broker(book, picks, prices, bars_by_day, rules, now_local, today_key, crypto
                      "pnl": r(sum(c["pnl"] for c in cl)), "net": r(sum(net_of(c) for c in cl)),
                      "costs": r(sum(c.get("costs", 0) for c in cl)),
                      "avgR": r(sum(c["R"] for c in cl) / len(cl), 2) if cl else None,
-                     "return_pct": r((equity / book["start"] - 1) * 100)}
+                     "avgR_net": r(sum(c["R_net"] for c in cl if c.get("R_net") is not None) / max(1, len([c for c in cl if c.get("R_net") is not None])), 2) if cl else None,
+                     "return_pct": r((equity / book["start"] - 1) * 100),
+                     "max_dd_pct": r(curve_drawdown(book) / book["start"] * 100)}
     return book
+
+
+# ----------------------------------------------------------------- per-symbol research and decision
+def evidence(sym, market, past, rules, tick_fn, step):
+    sess = ST.orb_sessions(past, market, rules, tick_fn, step)
+    oos = ST.walk_forward(sess)
+    for o in oos:
+        o["sym"] = sym
+    return sess, oos
+
+
+def live_state(market, today, rules, now_min):
+    start = ST.SESSION[market]["start"]
+    win_a, win_b = tmin(rules["no_entries_before"]), tmin(rules["no_entries_after"])
+    if not today or not today["b"]:
+        return {"state": "no_bars"}
+    if now_min < start + ST.OR_MIN:
+        return {"state": "range_forming"}
+    OR = ST.opening_range(today, market)
+    if not OR:
+        return {"state": "no_range"}
+    i = ST.orb_trigger(today, market, win_a, win_b, OR[0])
+    last = today["b"][-1][3]
+    if i < 0:
+        if now_min > win_b:
+            return {"state": "window_closed", "or": OR}
+        return {"state": "waiting", "or": OR, "dist_pct": (OR[0] / last - 1) * 100}
+    trig_end = today["t"][i] + 5
+    age = now_min - trig_end
+    st = "fresh" if age <= FRESH_MIN and now_min <= win_b else "triggered_earlier"
+    return {"state": st, "or": OR, "trig_t": trig_end, "trig_close": today["b"][i][3], "age": age}
+
+
+def decide(sym, s, market, rules, past, sess, live, now_min, ref, market_ev, vmap, step, news_veto):
+    """Gates 1 to 6 and 8 for a fresh trigger; gate 7 (risk) runs in the broker against the book.
+    Returns the candidate dict, with a plan and a Time Machine run when the plan exists."""
+    gates = []
+    add = lambda code, ok, text: gates.append({"code": code, "ok": bool(ok), "text": text})
+    tick = s["tick_fn"](ref)
+    until = tmin(rules["flat_by"])
+    key, tmean, tn = ST.choose(sess, max(0, len(sess) - ST.EMBARGO))
+    cand = {"state": live["state"], "trig_t": live.get("trig_t"), "age": live.get("age"), "gates": gates, "variant": key,
+            "decision": {"taken": False, "stage": "gates", "reasons": []}}
+    add("data", s["qc"]["status"] != "quarantine", "Data checks: %s" % s["qc"]["status"])
+    add("trigger", live["state"] == "fresh", "Breakout bar closed at %s, seen %d min later" % (hm(live["trig_t"]), live["age"]))
+    if key is None:
+        add("variant", False, "No stop and target variant has %d trades in its training sessions yet" % ST.MIN_TRAIN)
+        return finish(cand)
+    v = vmap[key]
+    plan = ST.plan_for(v, ref, live["or"], tick)
+    if not plan:
+        add("plan", False, "Stop or target closer than %d ticks, or the price is below the stop" % quant.GATES["min_ticks"])
+        return finish(cand)
+    stop, target = plan
+    add("chase", ref - live["trig_close"] <= CHASE * (ref - stop), "Price %s vs breakout close %s" % (ref, live["trig_close"]))
+    qty = ST.qty_for(market, rules, ref, stop, step)
+    if not qty > 0:
+        add("size", False, "Size rounds to zero")
+        return finish(cand)
+    liq = {"avg5m_value": ST.liquidity(past, len(past))}
+    econ = quant.plan_economics(market, qty, ref, stop, target, liq, tick)
+    e_fill = quant.market_fill(market, "buy", qty, ref, liq, tick)
+    entry_min = (now_min // 5) * 5 + 5
+    add("friction", econ["cost_r"] <= quant.GATES["max_cost_r"], "Costs, spread and slippage %.2fR (limit %.2fR)" % (econ["cost_r"], quant.GATES["max_cost_r"]))
+    tm = ST.time_machine(past, market, entry_min, until, ref, stop, target, qty, liq, tick, n=REPLAYS, n_max=DEEP_REPLAYS,
+                         seed=SEED, method="block", fan=True)
+    so = s["oos_sum"]
+    add("sim", tm is not None and tm["ev_net"] > 0, "Time Machine net expected value %s" % ("%+.3fR" % tm["ev_net"] if tm else "not available"))
+    add("symbol", so.get("n", 0) >= quant.GATES["min_oos_trades"] and (so.get("mean") or 0) > 0,
+        "%s's walk-forward record: %d trades, %+.3fR on average after costs" % (sym, so.get("n", 0), so.get("mean") or 0))
+    add("market", market_ev["status"] == "active", "Breakout rule in this market: %s" % market_ev["why"])
+    add("news", not news_veto, "No severe headline in the last 24 hours" if not news_veto else "Severe headline: %s" % news_veto)
+    nd = nd_for(ref)
+    cand["plan"] = {"ref": ref, "stop": stop, "target": target, "qty": qty, "variant": key, "variant_label": ST.vlabel(v),
+                    "entry_fill": e_fill, "entry_costs": quant.fill_costs(market, "buy", qty, e_fill), "entry_min": entry_min,
+                    "loss_net": econ["loss_net"], "win_net": econ["win_net"], "rr_net": econ["rr_net"], "breakeven": econ["breakeven"],
+                    "cost_r": econ["cost_r"], "capital": econ["capital"], "liq": liq, "tick": tick, "tR": v[2],
+                    "train_mean": tmean, "train_n": tn, "nd": nd}
+    cand["tm"] = tm
+    return finish(cand)
+
+
+def finish(cand):
+    ok = all(g["ok"] for g in cand["gates"])
+    cand["decision"] = {"taken": False, "stage": "risk" if ok and cand.get("plan") else "gates",
+                        "reasons": [g["text"] for g in cand["gates"] if not g["ok"]]}
+    return cand
 
 
 # ----------------------------------------------------------------- main
@@ -592,57 +683,128 @@ def main():
     now_ist = dt.datetime.now(IST)
     now_utc = dt.datetime.now(UTC)
     nse_min = now_ist.hour * 60 + now_ist.minute
-    stats = {"symbols": 0, "bars": 0, "daily_bars": 0, "replays": 0, "variants": 0, "sessions_backtested": 0,
-             "headlines": 0, "checks": 0, "scanned": 0}
+    stats = {"symbols": 0, "bars": 0, "daily_bars": 0, "replays": 0, "sessions_backtested": 0, "oos_trades": 0,
+             "headlines": 0, "checks": 0, "scanned": 0, "quarantined": 0, "forecasts_new": 0, "outcomes_new": 0}
     desks = {}
+    health = load_state("health.json", {"runs": []})
 
-    # ---- fetch
-    log("Data", "Fetching 5-minute and daily charts for %d symbols" % sum(len(v) for v in uni.values()))
+    # ---- 1 data, 2 data checks
+    log("Data", "Fetching 5-minute and daily bars for %d symbols (NSE from Yahoo, crypto from Binance)" % sum(len(v) for v in uni.values()))
     t = time.time()
+    crules = binance_rules([c["sym"] for c in uni["crypto"]])
     rows = {"indices": [], "stocks": [], "crypto": []}
-    S = {}
+    S, IDX = {}, {}
+    providers = {"yahoo_fail": 0, "binance_fail": 0, "fallback": []}
     jobs = [(k, it) for k in ("indices", "stocks", "crypto") for it in uni[k]]
     with cf.ThreadPoolExecutor(10) as ex:
-        for kind, item, res, daily, tz in ex.map(lambda j: fetch(*j), jobs):
+        for kind, item, res, daily, tz, second in ex.map(lambda j: fetch(*j), jobs):
             if not res:
+                providers["yahoo_fail" if kind != "crypto" else "binance_fail"] += 1
                 continue
-            q = quote(res)
-            days = group_days(res, tz)
+            market = "crypto" if kind == "crypto" else "india"
+            meta = res.get("meta") or {}
+            if kind == "indices":
+                days, qc = dataqc.parse_intraday(res, tz, "india", now_utc)
+                drows = daily_rows(daily, tz)
+                IDX[item["sym"]] = {"days": days, "daily": drows, "qc": qc}
+            elif kind == "stocks":
+                days, qc = dataqc.parse_intraday(res, tz, market, now_utc, want_symbol=item["sym"] + ".NS", want_currency="INR")
+                drows = daily_rows(daily, tz)
+                dataqc.check_daily([(x[0], x[4]) for x in drows], days, qc)
+            else:
+                binance_src = meta.get("provider") == "Binance spot"
+                if not binance_src:
+                    providers["fallback"].append(item["sym"])
+                days, qc = dataqc.parse_intraday(res, tz, market, now_utc, want_symbol=item["sym"] + ("USDT" if binance_src else "-USD"),
+                                                 want_currency="USDT" if binance_src else "USD")
+                drows = daily_rows(daily, tz)
+                if second and qc.get("partial") or (second and days):
+                    ours = (qc.get("partial") or {}).get("b", [None] * 4)[3] or (days[-1]["b"][-1][3] if days and days[-1]["b"] else None)
+                    theirs = ((second or {}).get("meta") or {}).get("regularMarketPrice")
+                    dataqc.cross_check(qc, ours, theirs, "Yahoo %s-USD" % item["sym"])
+                if not binance_src:
+                    dataqc._issue(qc, "fallback_provider", 1, "Binance unreachable; Yahoo USD prices")
+                    qc["status"] = dataqc.status_of(qc)
+            if market == "crypto":
+                dataqc.stale(qc, market, True)
+            q = quote(res, days, qc.get("partial"))
             stats["bars"] += sum(len(d["b"]) for d in days)
             today = days[-1] if days else None
             nd = nd_for(q["price"])
             closes = [b[3] for b in today["b"]] if today else []
-            step = max(1, len(closes) // 40)
+            step_ = max(1, len(closes) // 40)
             row = dict(item, price=r(q["price"], nd), prev=r(q["prev"], nd), chg=r(q["chg"], 3), high=r(q["high"], nd),
                        low=r(q["low"], nd), vol=q["vol"], time=q["time"], day=today["d"] if today else None,
-                       spark=[r(c, nd) for c in closes[::step]])
+                       spark=[r(c, nd) for c in closes[::step_]], qc=qc["status"], cur="INR" if market == "india" else meta.get("currency", "USD"))
             rows[kind].append(row)
             if kind == "indices":
                 continue
-            D = daily_arrays(daily) if daily else None
-            if D is not None:
-                stats["daily_bars"] += len(D["c"])
-            S[item["sym"]] = {"kind": "crypto" if kind == "crypto" else "stock", "item": item, "row": row, "days": days, "D": D}
-            fn = item["sym"].replace("&", "_") + ".json"
-            with open(os.path.join(OUT, "bars", fn), "w") as fh:
-                # v: volume per bar (Yahoo's, 0 where it reports none), so the site can read liquidity
-                slim = [{"d": d["d"], "t": d["t"], "b": [[r(x, nd) for x in b] for b in d["b"]], "v": d["v"]} for d in days]
-                json.dump({"sym": item["sym"], "tz": "UTC" if kind == "crypto" else "IST", "days": slim}, fh, separators=(",", ":"))
+            stats["daily_bars"] += len(drows)
+            if qc["status"] == "quarantine":
+                stats["quarantined"] += 1
+            cr = crules.get(item["sym"], {}) if market == "crypto" else {}
+            tick_fn = (lambda p, t_=cr.get("tick"): quant.tick_for("crypto", p, t_)) if market == "crypto" else (lambda p: quant.nse_tick(p))
+            S[item["sym"]] = {"kind": "crypto" if kind == "crypto" else "stock", "market": market, "item": item, "row": row, "days": days,
+                              "D": daily_arrays(drows), "daily": drows, "qc": qc, "tick_fn": tick_fn, "step": cr.get("step"),
+                              "src": meta.get("provider") or "Yahoo Finance", "price": q["price"]}
+            with open(os.path.join(OUT, "bars", item["sym"].replace("&", "_") + ".json"), "w") as fh:
+                slim = [{"d": d["d"], "t": d["t"], "b": [[r(x, nd + 2) for x in b] for b in d["b"]], "v": d["v"]} for d in days]
+                json.dump({"sym": item["sym"], "tz": "UTC" if market == "crypto" else "IST", "cur": row["cur"],
+                           "src": S[item["sym"]]["src"], "qc": {"status": qc["status"], "issues": qc["issues"]},
+                           "partial": qc.get("partial"), "days": slim}, fh, separators=(",", ":"))
+    nse_today = any(s["days"] and s["days"][-1]["d"] == now_ist.strftime("%Y-%m-%d") for s in S.values() if s["kind"] == "stock")
+    nse_hours = now_ist.weekday() < 5 and 555 <= nse_min < 930
+    for sym, s in S.items():
+        if s["kind"] == "stock" and nse_hours and nse_today:
+            dataqc.stale(s["qc"], "india", True)
+            s["row"]["qc"] = s["qc"]["status"]
+    if nse_hours and not nse_today:
+        providers["nse_no_bars_today"] = True          # a holiday, or Yahoo has no NSE bars yet
     for k in rows:
         order = [i["sym"] for i in uni[k]]
         rows[k].sort(key=lambda x: order.index(x["sym"]))
     stats["symbols"] = sum(len(v) for v in rows.values())
-    log("Data", "%d symbols, %s five-minute bars, %s daily bars in %.1fs" % (stats["symbols"], format(stats["bars"], ","), format(stats["daily_bars"], ","), time.time() - t))
+    qc_summary = {"ok": sum(1 for s in S.values() if s["qc"]["status"] == "ok"), "warn": sum(1 for s in S.values() if s["qc"]["status"] == "warn"),
+                  "quarantine": sorted(sym for sym, s in S.items() if s["qc"]["status"] == "quarantine"), "providers": providers,
+                  "issues": {}}
+    for sym, s in S.items():
+        for it in s["qc"]["issues"]:
+            qc_summary["issues"][it["code"]] = qc_summary["issues"].get(it["code"], 0) + it["n"]
+    prevq = load_state("quarantine.json", {})
+    curq, incidents = dataqc.quarantine_ledger(prevq, {sym: s["qc"] for sym, s in S.items()}, now_utc.isoformat(timespec="minutes"))
+    save_state("quarantine.json", curq)
+    desks["data"] = {"seconds": r(time.time() - t, 1), "qc": qc_summary, "incidents": incidents}
+    log("Data", "%d symbols, %s completed 5-minute bars, %s daily bars in %.1fs" % (stats["symbols"], format(stats["bars"], ","), format(stats["daily_bars"], ","), time.time() - t))
+    log("Data checks", "%d clean, %d with warnings, %d quarantined%s" % (qc_summary["ok"], qc_summary["warn"], len(qc_summary["quarantine"]),
+        (": " + ", ".join(qc_summary["quarantine"])) if qc_summary["quarantine"] else ""))
 
     def session(kind):
         if kind == "crypto":
             return True, now_utc.hour * 60 + now_utc.minute, now_utc
-        wd = now_ist.weekday()
         last_day = max((s["days"][-1]["d"] for s in S.values() if s["kind"] == "stock" and s["days"]), default=None)
-        open_ = wd < 5 and 555 <= nse_min < 930 and last_day == now_ist.strftime("%Y-%m-%d")
+        open_ = now_ist.weekday() < 5 and 555 <= nse_min < 930 and last_day == now_ist.strftime("%Y-%m-%d")
         return open_, nse_min, now_ist
 
-    # ---- 1 scanner
+    # ---- 3 regimes (point in time: daily bars before today)
+    t = time.time()
+    today_key = {"stock": now_ist.strftime("%Y-%m-%d"), "crypto": now_utc.strftime("%Y-%m-%d")}
+    nifty = (IDX.get("^NSEI") or {}).get("daily") or []
+    vix = (IDX.get("^INDIAVIX") or {}).get("daily") or []
+    btc = (S.get("BTC") or {}).get("daily") or []
+    mkt_regime = {"india": regime_at(nifty, today_key["stock"]), "crypto": regime_at(btc, today_key["crypto"])}
+    if vix and mkt_regime["india"]:
+        vx = [x[4] for x in vix if x[0] < today_key["stock"]][-250:]
+        if vx:
+            mkt_regime["india"]["vix"] = r(vx[-1])
+            mkt_regime["india"]["vix_rank"] = r(sum(1 for x in vx if x <= vx[-1]) / len(vx), 3)
+    for sym, s in S.items():
+        s["regime"] = regime_at(s["daily"], today_key[s["kind"]])
+    desks["regimes"] = {"market": mkt_regime, "seconds": r(time.time() - t, 2)}
+    log("Regimes", "India: %s; crypto: %s" % (
+        ("trend %s, volatility %s" % (mkt_regime["india"]["trend"], mkt_regime["india"]["vol"])) if mkt_regime["india"] else "not enough history",
+        ("trend %s, volatility %s" % (mkt_regime["crypto"]["trend"], mkt_regime["crypto"]["vol"])) if mkt_regime["crypto"] else "not enough history"))
+
+    # ---- 4 scanner
     t = time.time()
     stocks = [s["sym"] for s in uni["stocks"]]
     coins = [c["sym"] for c in uni["crypto"]]
@@ -660,7 +822,7 @@ def main():
     desks["scanner"] = {"ran": scan, "hit_count": len(hits), "seconds": r(time.time() - t, 1)}
     log("Scanner", "trader-scanner orb + daily: %d charts scanned, %d symbols with a setup" % (stats["scanned"], len(hits)))
 
-    # ---- 10 analyst, 11 big money (cheap, for everyone)
+    # ---- analyst, big money
     t = time.time()
     for sym, s in S.items():
         s["an"] = analyst(s["D"])
@@ -669,169 +831,321 @@ def main():
     spikes = sorted([(s["bm"]["ratio"], sym) for sym, s in S.items() if s["bm"] and s["bm"]["ratio"]], reverse=True)
     desks["bigmoney"] = {"top": [{"sym": sym, "ratio": rt, "name": S[sym]["item"]["name"], "chg": S[sym]["row"]["chg"]} for rt, sym in spikes[:12]],
                          "seconds": r(time.time() - t, 2)}
-    log("Analyst", "Trend, momentum, RSI, ATR and 52-week range for %d symbols" % desks["analyst"]["count"])
-    log("Big money", "Volume vs the same time of day: %d symbols above 1.5x" % sum(1 for x in spikes if x[0] >= 1.5))
 
-    # ---- 3-5 entry, exit, time machine for every symbol
+    # ---- 5 rule evidence: every past session, walk-forward, pooled per market
     t = time.time()
-    rng = np.random.default_rng(SEED)
+    vmap = {ST.vkey(v): v for v in ST.VARIANTS}
+    pooled = {"india": [], "crypto": []}
+    dates = {"india": set(), "crypto": set()}
     for sym, s in S.items():
-        rl = rules["crypto" if s["kind"] == "crypto" else "india"]
-        ins, mn, _ = session(s["kind"])
-        s["tm"] = tm_symbol(sym, s["kind"], s["days"], rl, mn, ins, sym in hits, REPLAYS, rng)
-        if s["tm"]:
-            stats["replays"] += REPLAYS
-            stats["variants"] += s["tm"]["variants_tested"]
-            stats["sessions_backtested"] += s["tm"]["sessions"] * s["tm"]["variants_tested"]
-    tm_ok = [sym for sym, s in S.items() if s.get("tm")]
-    desks["timemachine"] = {"seconds": r(time.time() - t, 1), "symbols": len(tm_ok)}
-    log("Entry/Exit", "Opening ranges, triggers and up to 15 stop/target variants per symbol")
-    log("Time Machine", "%s replays across %d symbols, %d variants, %s past sessions replayed by rule" % (
-        format(stats["replays"], ","), len(tm_ok), stats["variants"], format(stats["sessions_backtested"], ",")))
+        ins, _, _ = session(s["kind"])
+        days = s["days"]
+        s["today"] = days[-1] if days and days[-1]["d"] == today_key[s["kind"]] and ins else None
+        s["past"] = days[:-1] if s["today"] is not None else days
+        if s["qc"]["status"] == "quarantine":
+            s["sess"], s["oos"], s["oos_sum"] = [], [], {"n": 0}
+            continue
+        s["sess"], s["oos"] = evidence(sym, s["market"], s["past"], rules[s["market"]], s["tick_fn"], s["step"])
+        s["oos_sum"] = ST.summarize(s["oos"])
+        stats["sessions_backtested"] += sum(1 for x in s["sess"] if x["fired"]) * len(ST.VARIANTS)
+        stats["oos_trades"] += len(s["oos"])
+        for o in s["oos"]:
+            reg = regime_at(s["daily"], o["d"])
+            o["trend"] = reg["trend"] if reg else None
+            o["vol"] = reg["vol"] if reg else None
+        pooled[s["market"]] += s["oos"]
+        dates[s["market"]] |= {x["d"] for x in s["sess"]}
+    market_ev = {}
+    for m in ("india", "crypto"):
+        tr = pooled[m]
+        sm = ST.summarize(tr)
+        smg = ST.summarize(tr, "r_gross")
+        bs = quant.stationary_bootstrap_mean(ST.by_session(tr, sorted(dates[m])), alpha=quant.GATES["pooled_alpha"]) if tr else {"n": 0}
+        enough = sm.get("n", 0) >= quant.GATES["min_pooled_trades"]
+        active = enough and (bs.get("lower_one_sided") or -1) > 0
+        why = ("active: %d out-of-sample trades, %+.3fR after costs, 90%% lower bound %+.3fR" % (sm["n"], sm["mean"], bs["lower_one_sided"]) if active else
+               "suspended: only %d out-of-sample trades (needs %d)" % (sm.get("n", 0), quant.GATES["min_pooled_trades"]) if not enough else
+               "suspended: %d out-of-sample trades average %+.3fR after costs; 90%% lower bound %+.3fR is not above zero" % (sm["n"], sm["mean"], bs["lower_one_sided"]))
+        by_reg = {}
+        for o in tr:
+            for dim in ("trend", "vol"):
+                k = "%s:%s" % (dim, o.get(dim))
+                by_reg.setdefault(k, []).append(o["r_net"])
+        market_ev[m] = {"status": "active" if active else "suspended", "why": why, "strategy": ST.ORB_VERSION,
+                        "net": {k: r(v, 4) for k, v in sm.items()} if sm.get("n") else {"n": 0},
+                        "gross_mean": r(smg.get("mean"), 4), "ci90": [r(bs.get("lo"), 4), r(bs.get("hi"), 4)],
+                        "lower90": r(bs.get("lower_one_sided"), 4), "sessions": len(dates[m]),
+                        "by_regime": {k: {"n": len(v), "mean": r(sum(v) / len(v), 4)} for k, v in sorted(by_reg.items())},
+                        "chosen": [{"key": k, "label": ST.vlabel(vmap[k]), "n": n} for k, n in Counter(o["key"] for o in tr).most_common(6)]}
+    desks["evidence"] = {"seconds": r(time.time() - t, 1), "market": market_ev}
+    for m in ("india", "crypto"):
+        log("Rule evidence", "%s breakout rule %s" % ("NSE" if m == "india" else "Crypto", market_ev[m]["why"]))
 
-    # ---- scoring
-    def score_symbol(sym, s):
-        tm, an, bm = s["tm"], s["an"] or {}, s["bm"] or {}
-        b = tm["best"]
-        parts = []
-        ev = b["ev"]
-        parts.append(("Time Machine edge", max(-25, min(25, ev * 60)), "%s, average %+.2fR over %s replays (target first %.0f%%, stop first %.0f%%)" % (
-            b["verdict"], ev, format(tm["replays"], ","), b["tf"] * 100, b["sf"] * 100)))
-        h = b["hist"]
-        if h["fired"]:
-            parts.append(("Past sessions", max(-10, min(10, (h["avgR"] or 0) * 20)), "Same rule on %d past sessions: %d targets, %d stops, average %+.2fR" % (
-                h["fired"], h["t"], h["s"], h["avgR"] or 0)))
-        if hits.get(sym):
-            names = sorted(set(hits[sym]))
-            parts.append(("Scanner setup", 4 + 1.5 * len(names), "trader-scanner found: " + ", ".join(names)))
-        tr = an.get("trend", 0)
-        parts.append(("Trend", (tr - 1.5) * 3, "%d of 3 trend checks up (price > 20-day > 50-day > 200-day average)" % tr))
-        rsi = an.get("rsi")
-        if rsi is not None:
-            pts = -8 if rsi > 78 else 4 if 50 <= rsi <= 70 else -3 if rsi < 35 else 0
-            parts.append(("Momentum", pts, "RSI %.0f%s" % (rsi, " (overbought)" if rsi > 78 else " (healthy)" if 50 <= rsi <= 70 else "")))
-        if bm.get("ratio"):
-            parts.append(("Big money", max(-2, min(6, (bm["ratio"] - 1) * 4)), "Volume %.1fx the usual for this time of day" % bm["ratio"]))
-        if s.get("news"):
-            sc = sum(x["sent"] for x in s["news"])
-            parts.append(("News", max(-5, min(5, sc * 2)), "%d headlines, tone %s (keyword-based)" % (len(s["news"]), "positive" if sc > 0 else "negative" if sc < 0 else "neutral")))
-        total = 45 + sum(p[1] for p in parts)
-        return max(0, min(100, total)), parts
-
-    for sym in tm_ok:
-        S[sym]["score"], S[sym]["parts"] = score_symbol(sym, S[sym])
-
-    # ---- 2 news for the strongest candidates
+    # ---- headlines for the symbols the page shows first (context and a veto, never a score)
     t = time.time()
-    shortlist = sorted(tm_ok, key=lambda x: -S[x]["score"])
-    news_syms = [x for x in shortlist if S[x]["kind"] == "stock"][:15] + [x for x in shortlist if S[x]["kind"] == "crypto"][:5]
-    news_items = []
+    def rank_key(sym):
+        s = S[sym]
+        return (s["oos_sum"].get("mean") or -9) if s["oos_sum"].get("n", 0) >= 5 else -9
+    live = {}
+    for sym, s in S.items():
+        ins, mn, _ = session(s["kind"])
+        live[sym] = live_state(s["market"], s["today"], rules[s["market"]], mn) if ins and s["today"] else {"state": "closed"}
+    fresh = [sym for sym in S if live[sym]["state"] == "fresh"]
+    by_rank = sorted(S, key=lambda x: -rank_key(x))
+    news_syms = list(dict.fromkeys(fresh + [x for x in by_rank if S[x]["kind"] == "stock"][:12] + [x for x in by_rank if S[x]["kind"] == "crypto"][:5]))
+    news_items, seen_titles = [], set()
     for market, syms in (("india", [x for x in news_syms if S[x]["kind"] == "stock"]), ("crypto", [x for x in news_syms if S[x]["kind"] == "crypto"])):
         if not syms:
             continue
         doc = run_skill([os.path.join(ROOT, "trader-news", "news.py"), "--tickers"] + syms + ["--no-sec", "--no-moves", "--hours", "48",
                         "--json", "--dry-run", "--state", os.path.join(STATE, "news-seen.json")], market)
         for it in (doc or {}).get("items") or []:
-            tk = it.get("ticker")
-            if tk in S and not JUNK.search(it.get("title", "")):
-                n = {"title": it.get("title", "")[:220], "time": it.get("time"), "source": it.get("source"), "link": it.get("link"),
-                     "sent": sentiment(it.get("title", ""))}
-                S[tk].setdefault("news", []).append(n)
-                news_items.append(dict(n, sym=tk))
+            tk, title = it.get("ticker"), (it.get("title") or "")[:220]
+            nt = norm_title(title)
+            if tk not in S or JUNK.search(title) or nt in seen_titles:
+                continue
+            seen_titles.add(nt)
+            ha = hours_ago(it.get("time"), now_utc)
+            if ha is not None and ha < -0.25:
+                continue                                    # a timestamp in the future is not trusted
+            n = {"title": title, "time": it.get("time"), "source": it.get("source"), "link": it.get("link"),
+                 "sent": sentiment(title), "event": classify(title), "tier": 1 if TIER1.search(it.get("source") or "") else 2,
+                 "severe": bool(SEVERE.search(title)), "hours": r(ha, 1)}
+            S[tk].setdefault("news", []).append(n)
+            news_items.append(dict(n, sym=tk))
     stats["headlines"] = len(news_items)
     for sym in news_syms:
         S[sym]["news"] = sorted(S[sym].get("news", []), key=lambda x: x["time"] or "", reverse=True)[:6]
-        S[sym]["score"], S[sym]["parts"] = score_symbol(sym, S[sym])
     news_items.sort(key=lambda x: x["time"] or "", reverse=True)
-    desks["news"] = {"items": news_items[:40], "seconds": r(time.time() - t, 1), "symbols": len(news_syms)}
-    log("News", "trader-news read %d headlines for the %d strongest candidates" % (len(news_items), len(news_syms)))
+    desks["news"] = {"items": news_items[:40], "seconds": r(time.time() - t, 1), "symbols": len(news_syms),
+                     "note": "Headlines are shown as context. They never change a score; a severe one (fraud, raid, default, halt, ban, resignation, hack) blocks a new automated entry for 24 hours."}
+    log("News", "%d headlines for %d symbols (context only)" % (len(news_items), len(news_syms)))
 
-    # ---- deep Time Machine on the finalists, then 6 budget, 7 risk
+    # ---- 6 triggers, 7 Time Machine, 8 gates
     t = time.time()
-    picks = {"stock": [], "crypto": []}
-    for kind in ("stock", "crypto"):
-        cands = [x for x in sorted(tm_ok, key=lambda x: -S[x]["score"]) if S[x]["kind"] == kind][:8 if kind == "stock" else 5]
-        for sym in cands:
-            s = S[sym]
-            rl = rules["crypto" if kind == "crypto" else "india"]
-            ins, mn, _ = session(kind)
-            deep = tm_symbol(sym, kind, s["days"], rl, mn, ins, sym in hits, DEEP_REPLAYS, np.random.default_rng(SEED), deep=True)
-            if not deep:
-                continue
-            stats["replays"] += DEEP_REPLAYS
-            s["tm"] = deep
-            s["score"], s["parts"] = score_symbol(sym, s)
-            b = deep["best"]
-            qty = size(rl, b["entry"], b["stop"], kind == "crypto")
-            cost, loss, gain = qty * b["entry"], qty * (b["entry"] - b["stop"]), qty * (b["target"] - b["entry"])
-            em = deep["entry_min"]
-            checks = [
-                (b["stop"] < b["entry"], "Stop below the entry"),
-                (qty > 0, "Size %s %s" % (qty, "coins" if kind == "crypto" else "shares")),
-                (loss <= float(rl["max_loss_per_trade_usd"]) + 1e-6, "Loss at stop %.2f within max %.2f" % (loss, float(rl["max_loss_per_trade_usd"]))),
-                (cost >= float(rl.get("min_order_usd", 0)), "Order %.2f above the minimum %.2f" % (cost, float(rl.get("min_order_usd", 0)))),
-                (b["tR"] >= float(rl.get("min_reward_risk", 1)), "Reward to risk %.1f vs minimum %.1f" % (b["tR"], float(rl.get("min_reward_risk", 1)))),
-                (tmin(rl["no_entries_before"]) <= em <= tmin(rl["no_entries_after"]), "Entry %s inside %s to %s" % (hm(em), rl["no_entries_before"], rl["no_entries_after"])),
-                (sym not in (rl.get("blocked") or []), "Not on the blocked list"),
-                (b["ev"] > 0, "Positive average R in the replays"),
-                (rl.get("paper", True), "Paper trading on"),
-            ]
-            stats["checks"] += len(checks)
-            verdict_ = "PASS" if all(c[0] for c in checks) else "BLOCK"
-            why = [p[2] for p in sorted(s["parts"], key=lambda p: -abs(p[1]))]
-            picks[kind].append({
-                "sym": sym, "name": s["item"]["name"], "sector": s["item"].get("sector", "Crypto"), "kind": kind,
-                "price": s["row"]["price"], "chg": s["row"]["chg"], "score": r(s["score"], 1),
-                "parts": [{"name": p[0], "pts": r(p[1], 1), "text": p[2]} for p in s["parts"]],
-                "why": why, "tm": deep, "an": s["an"], "bm": s["bm"], "news": s.get("news", [])[:4],
-                "plan": {"entry": b["entry"], "stop": b["stop"], "target": b["target"], "tR": b["tR"], "qty": qty,
-                         "cost": r(cost), "loss": r(loss), "gain": r(gain), "stop_rule": b["stop_kind"],
-                         "entry_time": hm(em), "flat_by": rl["flat_by"], "mode": deep["mode"]},
-                "risk": {"verdict": verdict_, "checks": [{"ok": bool(c[0]), "text": c[1]} for c in checks]},
-            })
-        picks[kind].sort(key=lambda p: (p["risk"]["verdict"] != "PASS", -p["score"]))
-    desks["budget"] = {"sized": sum(len(v) for v in picks.values())}
-    desks["risk"] = {"checks": stats["checks"], "pass": sum(1 for v in picks.values() for p in v if p["risk"]["verdict"] == "PASS"),
-                     "block": sum(1 for v in picks.values() for p in v if p["risk"]["verdict"] == "BLOCK")}
-    log("Time Machine", "Deep run: %s replays each for %d finalists" % (format(DEEP_REPLAYS, ","), desks["budget"]["sized"]))
-    log("Budget", "Sized %d finalists to max loss, budget and order caps" % desks["budget"]["sized"])
-    log("Risk", "%d checks: %d PASS, %d BLOCK" % (stats["checks"], desks["risk"]["pass"], desks["risk"]["block"]))
+    cands = {"stock": [], "crypto": []}
+    for sym in fresh:
+        s = S[sym]
+        ins, mn, _ = session(s["kind"])
+        ref = (s["qc"].get("partial") or {}).get("b", [None] * 4)[3] or s["today"]["b"][-1][3]
+        veto = next((n["title"] for n in s.get("news", []) if n["severe"] and (n["hours"] is None or n["hours"] <= 24)), None)
+        c = decide(sym, s, s["market"], rules[s["market"]], s["past"], s["sess"], live[sym], mn, ref, market_ev[s["market"]], vmap, s["step"], veto)
+        if c.get("tm"):
+            stats["replays"] += c["tm"]["n"]
+        c.update(sym=sym, name=s["item"]["name"], sector=s["item"].get("sector", "Crypto"), kind=s["kind"], market=s["market"])
+        adv = (s["an"] or {}).get("avg_vol20")
+        c["adv"] = adv * s["price"] if adv and s["kind"] == "stock" and s["price"] else None
+        cands[s["kind"]].append(c)
+    desks["triggers"] = {"seconds": r(time.time() - t, 1), "fresh": len(fresh),
+                         "states": {k: sum(1 for v in live.values() if v["state"] == k) for k in sorted({v["state"] for v in live.values()})}}
+    log("Triggers", "%d fresh breakouts; %s" % (len(fresh), ", ".join("%s %d" % kv for kv in desks["triggers"]["states"].items())))
 
-    # ---- 8 broker (paper), 9 alerts
+    # ---- 9 broker
     events = []
-    prices = {sym: s["row"]["price"] for sym, s in S.items()}
+    for inc in incidents:
+        events.append({"kind": "data", "sym": inc["sym"], "text": inc["text"]})
+    prices = {sym: s["price"] for sym, s in S.items()}
     bars_by_day = {sym: {d["d"]: {"t": d["t"], "b": d["b"]} for d in s["days"][-3:]} for sym, s in S.items() if s["days"]}
+    corr_cache = {}
+
+    def corr(a, b):
+        k = tuple(sorted((a, b)))
+        if k not in corr_cache:
+            corr_cache[k] = corr_daily(S[a]["daily"], S[b]["daily"]) if a in S and b in S else None
+        return corr_cache[k]
+    pause = load_state("pause.json", {})
+    if os.environ.get("TM_PAUSE") == "1":
+        pause = {"paused": True, "reason": "TM_PAUSE is set"}
     books = {}
     for kind, key in (("stock", "india"), ("crypto", "crypto")):
         ins, mn, now_local = session(kind)
         book = load_state("book-%s.json" % key, {})
-        books[key] = broker(book, picks[kind][:5], prices, bars_by_day, rules[key], now_local,
-                            now_local.strftime("%Y-%m-%d"), kind == "crypto", ins, events)
-        with open(os.path.join(STATE, "book-%s.json" % key), "w") as fh:
-            json.dump(books[key], fh, separators=(",", ":"))
+        books[key] = broker(book, cands[kind], prices, bars_by_day, rules[key], now_local, now_local.strftime("%Y-%m-%d"),
+                            kind == "crypto", ins, events, ctx={"corr": corr, "pause": pause})
+        save_state("book-%s.json" % key, books[key])
+        stats["checks"] += sum(len(c.get("gates", [])) + len((c.get("risk") or {}).get("checks", [])) for c in cands[kind])
     log("Broker", "Paper only. India: %d open, %d closed. Crypto: %d open, %d closed" % (
         len(books["india"]["open"]), len(books["india"]["closed"]), len(books["crypto"]["open"]), len(books["crypto"]["closed"])))
+
+    # ---- 10 ledger: forecasts for every fresh trigger with a plan, outcomes for forecasts whose day is over
+    t = time.time()
+    lpath = os.path.join(STATE, "ledger.jsonl")
+    lines = ledger.load(lpath)
+    ok_chain, bad_at = ledger.verify(lines)
+    fc, oc = ledger.index(lines)
+    for kind in ("stock", "crypto"):
+        for c in cands[kind]:
+            if not c.get("tm") or not c.get("plan"):
+                continue
+            s = S[c["sym"]]
+            fid = "%s:%s:%s:%s" % (c["market"], c["sym"], today_key[kind], ST.ORB_VERSION)
+            c["forecast_id"] = fid
+            if fid in fc:
+                continue
+            pl, tm = c["plan"], c["tm"]
+            ins, mn, now_local = session(kind)
+            rec = {"type": "forecast", "id": fid, "at": now_local.isoformat(timespec="seconds"), "market": c["market"], "sym": c["sym"],
+                   "day": today_key[kind], "cutoff_min": (mn // 5) * 5, "entry_min": pl["entry_min"], "until_min": tmin(rules[c["market"]]["flat_by"]),
+                   "strategy": ST.ORB_VERSION, "calc": quant.VERSION, "engine": VERSION, "variant": pl["variant"],
+                   "plan": {"ref": pl["ref"], "stop": pl["stop"], "target": pl["target"], "qty": pl["qty"], "tick": pl["tick"], "liq": pl["liq"]},
+                   "features": {"or": [live[c["sym"]]["or"][0], live[c["sym"]]["or"][1]], "trig_min": c["trig_t"], "age_min": c["age"],
+                                "regime": s.get("regime"), "market_regime": mkt_regime.get(c["market"]), "oos_n": s["oos_sum"].get("n", 0),
+                                "oos_mean": r(s["oos_sum"].get("mean"), 4), "pooled_lower90": market_ev[c["market"]]["lower90"],
+                                "data_qc": s["qc"]["status"]},
+                   "probs": {"p_target_first": r(tm["tf"], 4), "p_stop_first": r(tm["sf"], 4), "p_time": r(tm["nei"], 4), "p_net_pos": r(tm["p_net_pos"], 4)},
+                   "expected": {"ev_net": r(tm["ev_net"], 4), "ev_gross": r(tm["ev_gross"], 4), "cost_r": r(pl["cost_r"], 4), "es5": r(tm["es"], 4),
+                                "sim_n": tm["n"], "sim_method": tm["method"], "mc_se": r(tm["mc_se"], 5)},
+                   "decision": {"taken": bool(c["decision"].get("taken")), "reasons": c["decision"].get("reasons", [])}}
+            ledger.append(lpath, lines, rec)
+            fc[fid] = rec
+            stats["forecasts_new"] += 1
+    for fid, f in list(fc.items()):
+        if fid in oc:
+            continue
+        kind = "crypto" if f["market"] == "crypto" else "stock"
+        _, mn, _ = session(kind)
+        day_over = f["day"] < today_key[kind] or mn >= f["until_min"] + 10
+        s = S.get(f["sym"])
+        if not day_over or not s:
+            continue
+        day = next((d for d in s["days"] if d["d"] == f["day"]), None)
+        if not day:
+            if f["day"] < (dt.datetime.now(UTC) - dt.timedelta(days=5)).strftime("%Y-%m-%d"):
+                ledger.append(lpath, lines, {"type": "outcome", "id": fid, "at": now_utc.isoformat(timespec="seconds"), "kind": "no_data"})
+                oc[fid] = True
+            continue
+        j0 = next((j for j, m in enumerate(day["t"]) if m >= f["entry_min"]), None)
+        pl = f["plan"]
+        if j0 is None:
+            kind_, jb, bar_open, close = "time", None, None, pl["ref"]
+        else:
+            kind_, jb, bar_open, close = ST.walk_exit(day, j0, f["until_min"], pl["stop"], pl["target"])
+            if jb == j0:
+                bar_open = day["b"][j0][0]
+        level = pl["stop"] if kind_ == "stop" else pl["target"] if kind_ == "target" else None
+        tn = quant.trade_net(f["market"], pl["qty"], pl["ref"], pl["stop"], kind_, level, bar_open, close, pl.get("liq"), pl.get("tick"))
+        taken = next((c for b in books.values() for c in b["closed"] if c.get("forecast") == fid), None)
+        ledger.append(lpath, lines, {"type": "outcome", "id": fid, "at": now_utc.isoformat(timespec="seconds"), "kind": kind_,
+                                     "r_net": r(tn["r_net"], 4), "r_gross": r(tn["r_gross"], 4), "gapped": tn["gapped"],
+                                     "paper": {"net": taken["net"], "R_net": taken.get("R_net")} if taken else None})
+        oc[fid] = True
+        stats["outcomes_new"] += 1
+    lm = ledger.metrics(lines)
+    recent = [ln["rec"] for ln in lines[-60:]][::-1]
+    ledger_doc = {"head": ledger.head(lines), "lines": len(lines), "chain_ok": ok_chain, "chain_bad_at": bad_at, "metrics": lm, "recent": recent,
+                  "note": "Forecasts are written before their outcome and never edited. Each line carries the hash of the one before it."}
+    with open(os.path.join(OUT, "ledger.json"), "w") as fh:
+        json.dump(ledger_doc, fh, separators=(",", ":"))
+    desks["ledger"] = {"seconds": r(time.time() - t, 2), "lines": len(lines), "chain_ok": ok_chain, "new_forecasts": stats["forecasts_new"],
+                       "new_outcomes": stats["outcomes_new"], "resolved": lm["all"]["resolved"]}
+    log("Ledger", "%d new forecasts, %d new outcomes, %d lines, hash chain %s" % (stats["forecasts_new"], stats["outcomes_new"], len(lines), "intact" if ok_chain else "BROKEN at line %s" % bad_at))
+
+    # ---- picks and leaderboard for the pages
+    def score_of(sym):
+        s = S[sym]
+        so, an, bm = s["oos_sum"], s["an"] or {}, s["bm"] or {}
+        parts = []
+        if so.get("n"):
+            parts.append(("Walk-forward record", max(-25, min(25, (so["mean"] or 0) * 60)), "Breakout rule out of sample: %d trades, %+.2fR on average after costs" % (so["n"], so["mean"] or 0)))
+        tr = an.get("trend", 0)
+        parts.append(("Trend", (tr - 1.5) * 3, "%d of 3 trend checks up (price > 20-day > 50-day > 200-day average)" % tr))
+        rsi = an.get("rsi")
+        if rsi is not None:
+            parts.append(("Momentum", -8 if rsi > 78 else 4 if 50 <= rsi <= 70 else -3 if rsi < 35 else 0,
+                          "RSI %.0f%s" % (rsi, " (overbought)" if rsi > 78 else " (healthy)" if 50 <= rsi <= 70 else "")))
+        if bm.get("ratio"):
+            parts.append(("Volume", max(-2, min(6, (bm["ratio"] - 1) * 4)), "Volume %.1fx the usual for this time of day" % bm["ratio"]))
+        if hits.get(sym):
+            names = sorted(set(hits[sym]))
+            parts.append(("Scanner setup", 4 + 1.5 * len(names), "trader-scanner found: " + ", ".join(names)))
+        return max(0, min(100, 45 + sum(p[1] for p in parts))), parts
+
+    STATE_TEXT = {"fresh": "Broke out just now", "triggered_earlier": "Broke out earlier today", "waiting": "Waiting for a breakout",
+                  "range_forming": "Opening range forming", "window_closed": "Entry window over", "no_range": "Opening range incomplete",
+                  "no_bars": "No bars yet today", "closed": "Market closed"}
+    picks = {"stock": [], "crypto": []}
+    for kind in ("stock", "crypto"):
+        for c in cands[kind]:
+            s = S[c["sym"]]
+            sc, parts = score_of(c["sym"])
+            tm, pl = c.get("tm"), c.get("plan")
+            best = None
+            if tm and pl:
+                nd = pl["nd"]
+                best = {"entry": r(pl["ref"], nd), "stop": r(pl["stop"], nd + 2), "target": r(pl["target"], nd + 2), "tR": pl["tR"], "tf": r(tm["tf"], 4),
+                        "sf": r(tm["sf"], 4), "nei": r(tm["nei"], 4), "ev": r(tm["ev_net"], 4), "ev_gross": r(tm["ev_gross"], 4),
+                        "stop_kind": pl["variant"].split(":")[0], "verdict": "Net expected value %+.2fR after costs" % tm["ev_net"]}
+            tmd = None
+            if tm:
+                tmd = {k: (r(v, 5) if isinstance(v, float) else v) for k, v in tm.items() if not k.startswith("_") and k != "fan"}
+                tmd.update(best=best, replays=tm["n"], entry_min=pl["entry_min"] if pl else None, fan=tm.get("fan"))
+                hb = np.histogram(np.clip(tm["_r"], -2.0, (pl["tR"] if pl else 2) + 0.5), bins=24)
+                tmd["hist_R"] = {"counts": [int(x) for x in hb[0]], "edges": [r(x, 3) for x in hb[1]]}
+            picks[kind].append({
+                "sym": c["sym"], "name": c["name"], "sector": c["sector"], "kind": kind, "price": s["row"]["price"], "chg": s["row"]["chg"],
+                "score": r(sc, 1), "parts": [{"name": p[0], "pts": r(p[1], 1), "text": p[2]} for p in parts],
+                "why": [p[2] for p in sorted(parts, key=lambda p: -abs(p[1]))], "state": c["state"], "state_text": STATE_TEXT.get(c["state"]),
+                "gates": c["gates"], "decision": c.get("decision"), "risk": c.get("risk") or {"verdict": "BLOCK", "checks": []},
+                "tm": tmd, "an": s["an"], "bm": s["bm"], "news": s.get("news", [])[:4], "regime": s.get("regime"), "qc": s["qc"]["status"],
+                "oos": {k: r(v, 4) if isinstance(v, float) else v for k, v in s["oos_sum"].items()},
+                "plan": {"entry": best["entry"], "stop": best["stop"], "target": best["target"], "tR": best["tR"], "qty": pl["qty"],
+                         "cost": r(pl["capital"]), "loss": r(pl["loss_net"]), "gain": r(pl["win_net"]), "stop_rule": pl["variant_label"],
+                         "entry_time": hm(pl["entry_min"]), "flat_by": rules[c["market"]]["flat_by"], "mode": "now",
+                         "rr_net": r(pl["rr_net"], 3), "breakeven": r(pl["breakeven"], 4), "cost_r": r(pl["cost_r"], 4)} if best else None,
+                "forecast_id": c.get("forecast_id")})
+        picks[kind].sort(key=lambda p: (not (p["decision"] or {}).get("taken"), -(p["tm"] or {}).get("ev_net", -9)))
+    leader = []
+    for sym, s in S.items():
+        sc, parts = score_of(sym)
+        so = s["oos_sum"]
+        lv = live.get(sym, {})
+        key, tmean, tn = ST.choose(s["sess"], max(0, len(s["sess"]) - ST.EMBARGO)) if s["sess"] else (None, None, 0)
+        leader.append({"sym": sym, "name": s["item"]["name"], "kind": s["kind"], "score": r(sc, 1), "state": lv.get("state"),
+                       "state_text": STATE_TEXT.get(lv.get("state")), "dist_pct": r(lv.get("dist_pct"), 3),
+                       "or": [r(x, nd_for(x) + 2) for x in lv["or"]] if lv.get("or") else None, "qc": s["qc"]["status"],
+                       "ev": r(so.get("mean"), 4), "tf": r(so.get("tf"), 3), "sf": r(so.get("sf"), 3), "verdict": "Walk-forward, after costs",
+                       "oos": {k: r(v, 4) if isinstance(v, float) else v for k, v in so.items()}, "regime": s.get("regime"),
+                       "next_variant": key, "next_variant_label": ST.vlabel(vmap[key]) if key else None,
+                       "hist": {"fired": so.get("n", 0), "t": round((so.get("tf") or 0) * so.get("n", 0)), "s": round((so.get("sf") or 0) * so.get("n", 0)),
+                                "n": round((so.get("nei") or 0) * so.get("n", 0)), "avgR": r(so.get("mean"), 3)}})
+    leader.sort(key=lambda x: -x["score"])
+
+    # ---- alerts
     old_alerts = load_state("alerts.json", [])
     stamp = now_ist.isoformat(timespec="minutes")
+    for kind in ("stock", "crypto"):
+        for c in cands[kind]:
+            d = c.get("decision") or {}
+            if d.get("taken"):
+                continue
+            events.append({"kind": "reject", "sym": c["sym"], "text": "%s broke out; no paper trade: %s" % (c["sym"], "; ".join(d.get("reasons", [])[:2]) or "rejected")})
     for sym, rt in [(x[1], x[0]) for x in spikes[:5] if x[0] >= 2]:
         events.append({"kind": "volume", "sym": sym, "text": "%s volume %.1fx the usual for this time of day" % (sym, rt)})
-    for sym in list(hits)[:8]:
-        events.append({"kind": "scan", "sym": sym, "text": "%s: %s" % (sym, ", ".join(sorted(set(hits[sym]))))})
     if 555 <= nse_min < 560 and now_ist.weekday() < 5:
         events.append({"kind": "bell", "sym": "", "text": "NSE opening bell"})
     seen = {(a["sym"], a["text"]) for a in old_alerts[-300:]}
-    fresh = [dict(e, at=stamp) for e in events if (e["sym"], e["text"]) not in seen]
-    alerts = (old_alerts + fresh)[-300:]
-    with open(os.path.join(STATE, "alerts.json"), "w") as fh:
-        json.dump(alerts, fh, separators=(",", ":"))
-    log("Alerts", "%d new alerts" % len(fresh))
+    fresh_alerts = [dict(e, at=stamp) for e in events if (e["sym"], e["text"]) not in seen]
+    alerts = (old_alerts + fresh_alerts)[-300:]
+    save_state("alerts.json", alerts)
+    log("Alerts", "%d new alerts" % len(fresh_alerts))
+
+    # ---- system health
+    runs = health.get("runs", [])
+    prev_at = runs[-1]["at"] if runs else None
+    run = {"at": int(time.time()), "seconds": r(time.time() - T0, 1), "symbols": stats["symbols"], "quarantined": stats["quarantined"],
+           "yahoo_fail": providers["yahoo_fail"], "binance_fail": providers["binance_fail"], "fallback": len(providers["fallback"]),
+           "gap_min": r((time.time() - prev_at) / 60, 1) if prev_at else None, "chain_ok": ok_chain}
+    runs = (runs + [run])[-600:]
+    save_state("health.json", {"runs": runs})
+    gaps = [x["gap_min"] for x in runs if x.get("gap_min") is not None]
+    health_doc = {"runs": runs[-200:], "last": run, "median_gap_min": r(float(np.median(gaps)), 1) if gaps else None,
+                  "max_gap_min": r(max(gaps), 1) if gaps else None, "scheduler": "GitHub Actions cron (every 5 minutes in NSE hours, hourly otherwise; runs can start late or be skipped)",
+                  "backend": "Supabase not configured: personal accounts and AutoPilot run in your browser only",
+                  "versions": {"engine": VERSION, "calc": quant.VERSION, "strategy": ST.ORB_VERSION}}
+    with open(os.path.join(OUT, "health.json"), "w") as fh:
+        json.dump(health_doc, fh, separators=(",", ":"))
 
     # ---- write
-    leader = sorted([{"sym": sym, "name": S[sym]["item"]["name"], "kind": S[sym]["kind"], "score": r(S[sym]["score"], 1),
-                      "ev": S[sym]["tm"]["best"]["ev"], "tf": S[sym]["tm"]["best"]["tf"], "sf": S[sym]["tm"]["best"]["sf"],
-                      "verdict": S[sym]["tm"]["best"]["verdict"], "stop": S[sym]["tm"]["best"]["stop_kind"], "stop_pct": S[sym]["tm"]["best"]["stop_pct"],
-                      "tR": S[sym]["tm"]["best"]["tR"], "replays": S[sym]["tm"]["replays"],
-                      "hist": S[sym]["tm"]["best"]["hist"], "variants": S[sym]["tm"]["table"]} for sym in tm_ok], key=lambda x: -x["score"])
     analyst_table = [dict({"sym": sym, "name": s["item"]["name"], "kind": s["kind"], "price": s["row"]["price"], "chg": s["row"]["chg"]}, **(s["an"] or {}))
                      for sym, s in S.items() if s["an"]]
     for a in analyst_table:
@@ -841,11 +1155,13 @@ def main():
     with open(os.path.join(OUT, "market.json"), "w") as fh:
         json.dump(market, fh, separators=(",", ":"))
     engine = {"built_at": market["built_at"], "built_ist": market["built_ist"], "seconds": r(time.time() - T0, 1),
-              "stats": stats, "log": LOG, "picks": picks, "leader": leader, "analyst": analyst_table,
-              "desks": desks, "alerts": alerts[-80:][::-1],
+              "version": {"engine": VERSION, "calc": quant.VERSION, "strategy": ST.ORB_VERSION}, "stats": stats, "log": LOG,
+              "strategy": market_ev, "picks": picks, "leader": leader, "analyst": analyst_table, "desks": desks,
+              "alerts": alerts[-80:][::-1], "risk_limits": RISK, "gates": quant.GATES,
               "books": {k: {kk: vv for kk, vv in b.items() if kk != "curve"} | {"curve": b["curve"][-600:], "closed": b["closed"][-100:]}
                         for k, b in books.items()},
-              "session": {"nse_open": session("stock")[0]}}
+              "ledger": {"head": ledger_doc["head"], "lines": len(lines), "chain_ok": ok_chain, "resolved": lm["all"]["resolved"]},
+              "session": {"nse_open": session("stock")[0]}, "paused": bool(pause.get("paused"))}
     with open(os.path.join(OUT, "engine.json"), "w") as fh:
         json.dump(engine, fh, separators=(",", ":"))
     log("Done", "Engine finished in %.1fs" % (time.time() - T0))

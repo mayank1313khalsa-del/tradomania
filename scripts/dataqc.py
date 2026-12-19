@@ -87,6 +87,8 @@ def parse_intraday(res, tz, market, now_utc, want_symbol=None, want_currency=Non
     for slot, o, h, l, c, v, partial in rows:
         w = dt.datetime.fromtimestamp(slot, tz)
         m = w.hour * 60 + w.minute
+        if market == "india" and m == NSE_CLOSE:
+            continue                                     # Yahoo's 3:30 PM closing print, not a 5-minute bar
         if market == "india" and not (NSE_OPEN <= m < NSE_CLOSE):
             _issue(rep, "outside_session", 1, w.strftime("%Y-%m-%d %H:%M"))
             continue

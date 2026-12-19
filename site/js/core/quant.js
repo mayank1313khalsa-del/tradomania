@@ -30,7 +30,7 @@ export function tickFor(market, price, tick = null) {
 export function toTick(px, tick, mode = 'near') {
   if (!(tick > 0)) return px;
   let n = px / tick;
-  n = mode === 'down' ? Math.floor(n + 1e-9) : mode === 'up' ? Math.ceil(n - 1e-9) : Math.floor(n + 0.5);
+  n = mode === 'down' ? Math.floor(n + 1e-9) : mode === 'up' ? Math.ceil(n - 1e-9) : Math.floor(n + 0.5 + 1e-9);
   const dec = Math.max(0, -Math.floor(Math.log10(tick) + 1e-12)) + 2;
   return +(n * tick).toFixed(dec);
 }
