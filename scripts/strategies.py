@@ -211,6 +211,43 @@ def walk_forward(sessions, keys=None, embargo=EMBARGO, min_train=MIN_TRAIN, firs
     return oos
 
 
+def walk_forward_pooled(sess_by_sym, keys=None, embargo=EMBARGO, min_train=MIN_TRAIN, first=10, val=lambda v: v[1],
+                        net_positive_only=False):
+    """Walk-forward with the variant chosen on every symbol of the market together: on each session
+    date, the variant with the best mean result over all symbols' sessions dated before the
+    embargo; every symbol that fired that day trades it. Pooling gives the choice hundreds of past
+    trades instead of a dozen, which makes it far less likely to pick a variant by luck.
+    sess_by_sym: {sym: rows with "d", "fired", "res": {key: value}}; val(value) is the number to rank on.
+    Returns ({sym: [trade]}, {date: (key, mean, n)})."""
+    keys = keys or sorted({k for rows in sess_by_sym.values() for r in rows for k in r["res"]})
+    dates = sorted({r["d"] for rows in sess_by_sym.values() for r in rows})
+    by_date = {}
+    for sym, rows in sess_by_sym.items():
+        for k, r in enumerate(rows):
+            by_date.setdefault(r["d"], []).append((sym, k, r))
+    agg = {k: [0.0, 0] for k in keys}
+    chosen, out = {}, {sym: [] for sym in sess_by_sym}
+    for di, d in enumerate(dates):
+        if di - embargo - 1 >= 0:                       # add the session that leaves the embargo
+            for sym, k, r in by_date.get(dates[di - embargo - 1], []):
+                for key, v in r["res"].items():
+                    if key in agg:
+                        agg[key][0] += val(v)
+                        agg[key][1] += 1
+        best = (None, None, 0)
+        for key in keys:
+            s_, n_ = agg[key]
+            if n_ >= min_train and (best[0] is None or s_ / n_ > best[1]):
+                best = (key, s_ / n_, n_)
+        chosen[d] = best
+        if di < first or best[0] is None or (net_positive_only and not best[1] > 0):
+            continue
+        for sym, k, r in by_date.get(d, []):
+            if r["fired"] and best[0] in r["res"]:
+                out[sym].append({"d": d, "k": k, "key": best[0], "res": r["res"][best[0]], "train_mean": best[1], "train_n": best[2]})
+    return out, chosen
+
+
 def summarize(trades, field="r_net"):
     xs = [t[field] for t in trades]
     if not xs:

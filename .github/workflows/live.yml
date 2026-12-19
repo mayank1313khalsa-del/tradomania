@@ -1,7 +1,10 @@
 name: Live market page
 
-# Runs the 11-desk engine (scripts/engine.py) and publishes the page to GitHub Pages.
-# The paper portfolio and alerts are kept between runs on the "state" branch.
+# Runs engine 3.0 (scripts/engine.py) and publishes the page to GitHub Pages.
+# The paper portfolio, alerts, forecast ledger and run health are kept between runs on the "state"
+# branch. Completed sessions and a daily copy of the ledger go to the "archive" branch, which is
+# never force-pushed. The Strategy Lab (scripts/research.py) reruns when its result is a day old.
+# Rollback to 2.0: run scripts/engine_v2.py instead of scripts/engine.py (docs/3.0/ROLLBACK.md).
 # GitHub runs scheduled jobs at most every 5 minutes, and can start them a few minutes late.
 on:
   schedule:
@@ -37,9 +40,31 @@ jobs:
             git fetch --depth 1 origin state
             git archive FETCH_HEAD | tar -x -C state
           fi
-      - name: Run the 11 desks
+      - name: Run the engine
         run: python3 scripts/engine.py
-      - name: Save the paper portfolio and alerts
+      - name: Archive completed sessions and the ledger head
+        if: github.event_name != 'push'
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          A="$RUNNER_TEMP/archive"
+          if git ls-remote --exit-code --heads origin archive >/dev/null; then
+            git clone -q --depth 1 --branch archive "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$A"
+          else
+            mkdir -p "$A" && git -C "$A" init -q && git -C "$A" checkout -q -b archive
+          fi
+          python3 scripts/archive.py "$A"
+          git -C "$A" add -A
+          if ! git -C "$A" diff --cached --quiet; then
+            git -C "$A" -c user.name="tradomania-engine" -c user.email="actions@users.noreply.github.com" commit -qm "Archive $(date -u +%FT%TZ)"
+            git -C "$A" push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" archive
+          fi
+          echo "TM_ARCHIVE=$A" >> "$GITHUB_ENV"
+      - name: Strategy Lab (reruns when a day old)
+        continue-on-error: true
+        run: python3 scripts/research.py --if-older 72000
+      - name: Save the paper portfolio, alerts, ledger and health
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

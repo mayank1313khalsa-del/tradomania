@@ -191,6 +191,14 @@ def daily_rows(res, tz):
     return [(d,) + out[d] for d in sorted(out)]
 
 
+def save_daily(sym, rows):
+    """Daily bars for the Strategy Lab and the pages: [[date, open, high, low, close, volume]]."""
+    os.makedirs(os.path.join(OUT, "daily"), exist_ok=True)
+    nd = nd_for(rows[-1][4]) + 2 if rows else 2
+    with open(os.path.join(OUT, "daily", sym.replace("&", "_").replace("^", "_") + ".json"), "w") as fh:
+        json.dump({"sym": sym, "rows": [[x[0]] + [r(v, nd) for v in x[1:5]] + [x[5]] for x in rows]}, fh, separators=(",", ":"))
+
+
 def daily_arrays(rows):
     if not rows:
         return None
@@ -588,14 +596,6 @@ def broker(book, picks, prices, bars_by_day, rules, now_local, today_key, crypto
 
 
 # ----------------------------------------------------------------- per-symbol research and decision
-def evidence(sym, market, past, rules, tick_fn, step):
-    sess = ST.orb_sessions(past, market, rules, tick_fn, step)
-    oos = ST.walk_forward(sess)
-    for o in oos:
-        o["sym"] = sym
-    return sess, oos
-
-
 def live_state(market, today, rules, now_min):
     start = ST.SESSION[market]["start"]
     win_a, win_b = tmin(rules["no_entries_before"]), tmin(rules["no_entries_after"])
@@ -618,14 +618,14 @@ def live_state(market, today, rules, now_min):
     return {"state": st, "or": OR, "trig_t": trig_end, "trig_close": today["b"][i][3], "age": age}
 
 
-def decide(sym, s, market, rules, past, sess, live, now_min, ref, market_ev, vmap, step, news_veto):
+def decide(sym, s, market, rules, past, live_choice, live, now_min, ref, market_ev, vmap, step, news_veto):
     """Gates 1 to 6 and 8 for a fresh trigger; gate 7 (risk) runs in the broker against the book.
     Returns the candidate dict, with a plan and a Time Machine run when the plan exists."""
     gates = []
     add = lambda code, ok, text: gates.append({"code": code, "ok": bool(ok), "text": text})
     tick = s["tick_fn"](ref)
     until = tmin(rules["flat_by"])
-    key, tmean, tn = ST.choose(sess, max(0, len(sess) - ST.EMBARGO))
+    key, tmean, tn = live_choice
     cand = {"state": live["state"], "trig_t": live.get("trig_t"), "age": live.get("age"), "gates": gates, "variant": key,
             "decision": {"taken": False, "stage": "gates", "reasons": []}}
     add("data", s["qc"]["status"] != "quarantine", "Data checks: %s" % s["qc"]["status"])
@@ -707,6 +707,8 @@ def main():
                 days, qc = dataqc.parse_intraday(res, tz, "india", now_utc)
                 drows = daily_rows(daily, tz)
                 IDX[item["sym"]] = {"days": days, "daily": drows, "qc": qc}
+                if drows:
+                    save_daily(item["sym"], drows)
             elif kind == "stocks":
                 days, qc = dataqc.parse_intraday(res, tz, market, now_utc, want_symbol=item["sym"] + ".NS", want_currency="INR")
                 drows = daily_rows(daily, tz)
@@ -747,6 +749,7 @@ def main():
             S[item["sym"]] = {"kind": "crypto" if kind == "crypto" else "stock", "market": market, "item": item, "row": row, "days": days,
                               "D": daily_arrays(drows), "daily": drows, "qc": qc, "tick_fn": tick_fn, "step": cr.get("step"),
                               "src": meta.get("provider") or "Yahoo Finance", "price": q["price"]}
+            save_daily(item["sym"], drows)
             with open(os.path.join(OUT, "bars", item["sym"].replace("&", "_") + ".json"), "w") as fh:
                 slim = [{"d": d["d"], "t": d["t"], "b": [[r(x, nd + 2) for x in b] for b in d["b"]], "v": d["v"]} for d in days]
                 json.dump({"sym": item["sym"], "tz": "UTC" if market == "crypto" else "IST", "cur": row["cur"],
@@ -842,19 +845,30 @@ def main():
         days = s["days"]
         s["today"] = days[-1] if days and days[-1]["d"] == today_key[s["kind"]] and ins else None
         s["past"] = days[:-1] if s["today"] is not None else days
+        bad = set(s["qc"].get("spike_days", []))
+        if bad:
+            s["past"] = [d for d in s["past"] if d["d"] not in bad]      # a reverted one-bar spike: a likely bad tick
+        s["sess"], s["oos"], s["oos_sum"] = [], [], {"n": 0}
         if s["qc"]["status"] == "quarantine":
-            s["sess"], s["oos"], s["oos_sum"] = [], [], {"n": 0}
             continue
-        s["sess"], s["oos"] = evidence(sym, s["market"], s["past"], rules[s["market"]], s["tick_fn"], s["step"])
-        s["oos_sum"] = ST.summarize(s["oos"])
+        s["sess"] = ST.orb_sessions(s["past"], s["market"], rules[s["market"]], s["tick_fn"], s["step"])
         stats["sessions_backtested"] += sum(1 for x in s["sess"] if x["fired"]) * len(ST.VARIANTS)
-        stats["oos_trades"] += len(s["oos"])
-        for o in s["oos"]:
-            reg = regime_at(s["daily"], o["d"])
-            o["trend"] = reg["trend"] if reg else None
-            o["vol"] = reg["vol"] if reg else None
-        pooled[s["market"]] += s["oos"]
         dates[s["market"]] |= {x["d"] for x in s["sess"]}
+    choice = {}
+    for m in ("india", "crypto"):
+        sb = {sym: s["sess"] for sym, s in S.items() if s["market"] == m and s.get("sess")}
+        wfp, choice[m] = ST.walk_forward_pooled(sb)
+        for sym, trades in wfp.items():
+            oos = []
+            for tr in trades:
+                kind, rn, rg = tr["res"]
+                reg = regime_at(S[sym]["daily"], tr["d"])
+                oos.append({"d": tr["d"], "sym": sym, "key": tr["key"], "kind": kind, "r_net": rn, "r_gross": rg,
+                            "train_mean": tr["train_mean"], "trend": reg["trend"] if reg else None, "vol": reg["vol"] if reg else None})
+            S[sym]["oos"] = oos
+            S[sym]["oos_sum"] = ST.summarize(oos)
+            stats["oos_trades"] += len(oos)
+            pooled[m] += oos
     market_ev = {}
     for m in ("india", "crypto"):
         tr = pooled[m]
@@ -877,6 +891,15 @@ def main():
                         "lower90": r(bs.get("lower_one_sided"), 4), "sessions": len(dates[m]),
                         "by_regime": {k: {"n": len(v), "mean": r(sum(v) / len(v), 4)} for k, v in sorted(by_reg.items())},
                         "chosen": [{"key": k, "label": ST.vlabel(vmap[k]), "n": n} for k, n in Counter(o["key"] for o in tr).most_common(6)]}
+    live_choice = {}
+    for m in ("india", "crypto"):
+        sb = {sym: s["sess"] for sym, s in S.items() if s["market"] == m and s.get("sess")}
+        ds = sorted(dates[m])
+        cut = ds[-ST.EMBARGO] if len(ds) >= ST.EMBARGO else None   # leave out the last session(s): the embargo
+        rows = [r_ for rows_ in sb.values() for r_ in rows_ if cut is None or r_["d"] < cut]
+        live_choice[m] = ST.choose([{"res": r_["res"]} for r_ in rows], len(rows))
+        market_ev[m]["next_variant"] = live_choice[m][0]
+        market_ev[m]["next_variant_label"] = ST.vlabel(vmap[live_choice[m][0]]) if live_choice[m][0] else None
     desks["evidence"] = {"seconds": r(time.time() - t, 1), "market": market_ev}
     for m in ("india", "crypto"):
         log("Rule evidence", "%s breakout rule %s" % ("NSE" if m == "india" else "Crypto", market_ev[m]["why"]))
@@ -929,7 +952,7 @@ def main():
         ins, mn, _ = session(s["kind"])
         ref = (s["qc"].get("partial") or {}).get("b", [None] * 4)[3] or s["today"]["b"][-1][3]
         veto = next((n["title"] for n in s.get("news", []) if n["severe"] and (n["hours"] is None or n["hours"] <= 24)), None)
-        c = decide(sym, s, s["market"], rules[s["market"]], s["past"], s["sess"], live[sym], mn, ref, market_ev[s["market"]], vmap, s["step"], veto)
+        c = decide(sym, s, s["market"], rules[s["market"]], s["past"], live_choice[s["market"]], live[sym], mn, ref, market_ev[s["market"]], vmap, s["step"], veto)
         if c.get("tm"):
             stats["replays"] += c["tm"]["n"]
         c.update(sym=sym, name=s["item"]["name"], sector=s["item"].get("sector", "Crypto"), kind=s["kind"], market=s["market"])
@@ -1099,7 +1122,7 @@ def main():
         sc, parts = score_of(sym)
         so = s["oos_sum"]
         lv = live.get(sym, {})
-        key, tmean, tn = ST.choose(s["sess"], max(0, len(s["sess"]) - ST.EMBARGO)) if s["sess"] else (None, None, 0)
+        key = live_choice[s["market"]][0]
         leader.append({"sym": sym, "name": s["item"]["name"], "kind": s["kind"], "score": r(sc, 1), "state": lv.get("state"),
                        "state_text": STATE_TEXT.get(lv.get("state")), "dist_pct": r(lv.get("dist_pct"), 3),
                        "or": [r(x, nd_for(x) + 2) for x in lv["or"]] if lv.get("or") else None, "qc": s["qc"]["status"],

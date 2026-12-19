@@ -155,6 +155,7 @@ def spikes(days, rep):
             heavy = med_v > 0 and d["v"][i] >= 3 * med_v
             if reverts and not heavy:
                 flagged += 1
+                rep.setdefault("spike_days", []).append(d["d"])
                 _issue(rep, "spike_reverted", 1, "%s %s %+.1f%%" % (d["d"], d["t"][i], r * 100))
             else:
                 shocks += 1
