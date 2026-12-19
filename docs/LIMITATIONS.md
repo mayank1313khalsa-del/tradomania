@@ -27,7 +27,7 @@ same things where they matter: next to the number, in "Show me how", and in Sett
   "insufficient data". The one exception is the **Demo** market, which is labelled fictional
   everywhere.
 
-## The AI Analysis and the Time Machine
+## The market analysis and the Time Machine
 
 The analysis is a fixed, rules-based pipeline (11 steps). It is not a language model guessing, and
 not a prediction. A result such as "Conditions met" means the rules' conditions are true on the data

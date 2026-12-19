@@ -72,7 +72,8 @@ outside), **experimental** (built, kept apart from the live engine until it has 
 
 ## Phase J: deployment, docs, rollback
 
-- [ ] Deploy and rollback steps, costs, API requirements, final report
+- [x] Deploy and rollback steps, costs, API requirements, final report (docs/3.0/RELEASE.md)
+- [ ] Merge into main (waiting for the owner's approval)
 
 ## Log
 
@@ -100,3 +101,5 @@ outside), **experimental** (built, kept apart from the live engine until it has 
   found the phone tab label "Paper Trading" and three buttons wrapping, a crowded tablet header and
   a chart resize loop; fixed (short "Paper" label on the phone bar, shorter button copy, the header
   status shows from 1024 px, chart resizes wait a frame). Every width then came back clean.
+- 19 Dec 2026: phase J. Release report with every part's status, the A to G comparison and the
+  3.0 rollback (docs/3.0/RELEASE.md); README, DEPLOY, LIMITATIONS and TESTING updated.

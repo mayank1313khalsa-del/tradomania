@@ -99,7 +99,7 @@ port 8765). The cloud parts ran against the local Supabase stand-in on port 8766
 - **Home, dark and light themes:** the market status, the wallet, the indices (now in points) and
   the India VIX.
 - **Discover:** the list, search, and an index chart.
-- **AI Analysis on Hindustan Aeronautics:**
+- **Market analysis (called AI Analysis in 2.0) on Hindustan Aeronautics:**
   - The steps run one by one, with real timings.
   - Live counters show bars, sessions and replays.
   - The plan uses the carried-over rules (max loss ₹1,200, entries from 9:45).
