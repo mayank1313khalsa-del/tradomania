@@ -66,8 +66,7 @@ workflow, which rebuilds all data and replaces the site.
 | The 3.0 engine's saved books, ledger and health | `backup/state-2026-12-25` |
 
 **To undo it:** make `main`'s files match `backup/pre-4.0-2026-12-25` in one new commit, then push. The saved books work
-with both versions, so restore `backup/state-2026-12-25` only if they are damaged. Read [SEBI.md](SEBI.md) first: 4.0 is
-what keeps Indian prices at least 30 days old, so an older version should not stay up. Fixing 4.0 forward is better.
+with both versions, so restore `backup/state-2026-12-25` only if they are damaged. Fixing 4.0 forward is usually better.
 
 ```sh
 git checkout main && git pull
