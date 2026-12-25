@@ -58,6 +58,15 @@ function dist(a, b) {   // letters added, dropped, changed or swapped with a nei
   return d[a.length][b.length];
 }
 
+const SECTOR = [[/\bbank(s|ing)?\b|बैंक/, 'Banks'], [/\bpharma|\bmedicine|\bdrug|दवा|फार्मा/, 'Pharma'], [/\bit\b(?= (stocks?|shares?|companies|sector))|software|\btech\b|आईटी/, 'IT'], [/\bauto(mobile)?s?\b|\bcar\b|गाड़ी|ऑटो/, 'Auto'], [/\bfmcg\b|एफएमसीजी/, 'FMCG'], [/\bmetals?\b|\bsteel\b|\bmining\b|धातु/, 'Metals & Mining'], [/\bpower\b|electricity|बिजली/, 'Power'], [/\binsurance\b|बीमा/, 'Insurance'], [/\bfinance\b|\bnbfcs?\b|\bfinancials?\b/, 'Financials'], [/\bhospitals?\b|healthcare/, 'Healthcare'], [/\benergy\b|\boil\b/, 'Energy'], [/\bdefen[cs]e\b|capital goods|engineering/, 'Capital Goods'], [/\bconsumer\b/, 'Consumer'], [/\bcement\b|\bpaints?\b|materials/, 'Materials'], [/real ?(estate|ty)/, 'Realty'], [/\btelecom\b/, 'Telecom']];
+const OF_A_SHARE = ['pe', 'roe', 'dividend', 'mcap', 'split', 'buyback', 'promoter', 'facevalue'];   // "its P/E" is about the last company; "is this data real" is not
+/** "25*4", "1 + 1 =": plain sums, worked out here. null when it is not one. */
+export function sum(text) {
+  const s = String(text).replace(/[=\s,]/g, '').replace(/[x×]/g, '*').replace(/÷/g, '/'); if (!/^-?\d+(\.\d+)?([-+*/]\d+(\.\d+)?)+$/.test(s)) return null;
+  const k = s.match(/^-?\d+(\.\d+)?|[-+*/]|\d+(\.\d+)?/g), out = [+k[0]];
+  for (let i = 1; i < k.length; i += 2) { const v = +k[i + 1]; if (k[i] === '*') out.push(out.pop() * v); else if (k[i] === '/') out.push(out.pop() / v); else out.push(k[i] === '-' ? -v : v); }
+  const r = out.reduce((a, b) => a + b, 0); return Number.isFinite(r) ? +r.toPrecision(12) : null;
+}
 /** Message → {kind, ...}. ctx: {last: the name talked about, demo: [{sym, name}], want: what the bot just asked a name for}. */
 export function understand(text, panels, ctx = {}) {
   const raw = String(text || '').trim(), s = norm(raw).replace(/[?.!।]+$/, ''); if (!s) return {kind: 'none'};
@@ -71,6 +80,13 @@ export function understand(text, panels, ctx = {}) {
   if (/^(hi+|hello+|hey+|yo|hola|namaste|namaskar|good (morning|evening|afternoon)|नमस्ते|हैलो|हाय)\b.{0,14}$|^(नमस्ते|हैलो|हाय)/.test(s)) return {kind: 'hello'};
   if (/^(thanks?|thank you|thx|shukriya|dhanyavaad|dhanyawad|धन्यवाद|शुक्रिया)|^(ok|okay|great|nice|cool|good|badhiya|theek hai|ठीक है)$/.test(s)) return {kind: 'thanks'};
   if (/what (can|do) you do|what can i ask|^(help|help me|madad|मदद)( karo| करो| please)?$|kya kya kar|kya kar sakt|क्या कर सकत/.test(s)) return {kind: 'can'};
+  if (/^(bye|goodbye|good night|see you|tata|alvida|chalo bye|अलविदा|बाय)$/.test(s)) return {kind: 'say', id: 'bye'};
+  if (/^(how are you|how r u|kaise ho|kaisa hai|kya haal|कैसे हो|क्या हाल).{0,12}$/.test(s)) return {kind: 'say', id: 'fine'};
+  if (/\bjoke\b|chutkula|चुटकुला|i am bored|i'm bored|bore ho/.test(s)) return {kind: 'say', id: 'joke'};
+  if (/^i (love|like) (you|this)|pyaar|प्यार करता/.test(s)) return {kind: 'thanks'};
+  if (/useless|stupid|idiot|worst bot|bekar|bekaar|bakwas|pagal|बेकार|बकवास|you don'?t (help|work|understand)|not helpful/.test(s)) return {kind: 'say', id: 'sorry'};
+  if (/(don'?t|dont|do not|cannot|can'?t|cant) understand|confus|samajh (nahi|nhi)|समझ नहीं|explain like i|i am (new|a beginner)|total beginner/.test(s) && s.split(' ').length <= 7) return {kind: 'ask', do: {kind: 'start'}};
+  if ((m = sum(s)) != null) return {kind: 'calc', what: 'plain', text: raw.replace(/[=?\s]+$/, ''), v: m};
   // ---- the site itself
   const short = s.split(' ').length <= 3;
   if (/language|bhasha|भाषा|(speak|talk|reply|answer|bolo|baat|batao|likho|switch|change|make|use|बोलो|बात|बताओ|कर दो|kar do|mode)/.test(s) || short) { const l = SET.find(([re]) => re.test(s)); if (l) return {kind: 'set', patch: l[1]}; if (/language|bhasha|भाषा/.test(s)) return {kind: 'settings', only: 'lang'}; }
@@ -84,9 +100,9 @@ export function understand(text, panels, ctx = {}) {
   // ---- names: shares and coins, the demo market, then close spellings
   let nm = names(s, panels); const demo = !nm.length && ctx.demo ? names(s, {demo: {syms: ctx.demo}}).filter(x => x.sym !== 'INDEX') : [];
   if (!nm.length && !demo.length) { const g = nearName(s, panels); if (g) nm = [g]; }
-  const pron = /\b(it|its|this|that|iska|iske|iski|isme|uska|uske|uski)\b|इसका|इसके|इसकी|इसमें|उसका/.test(s), one = nm[0] || demo[0] || (pron && ctx.last) || null, noStop = s.replace(/stop.?loss(es)?|स्टॉप.?लॉस/g, ' '), pnl = RX.pnl.test(noStop), data = RX.data.test(s), yrs = years(s), R = roles(s);
+  const pron = /\b(it|its|this|that|iska|iske|iski|isme|uska|uske|uski)\b|इसका|इसके|इसकी|इसमें|उसका/.test(s), topic = kbFind(s)?.id, one = nm[0] || demo[0] || (pron && (!topic || OF_A_SHARE.includes(topic)) && ctx.last) || null, noStop = s.replace(/stop.?loss(es)?|स्टॉप.?लॉस/g, ' '), pnl = RX.pnl.test(noStop), data = RX.data.test(s), yrs = years(s), R = roles(s);
   const crypto = one?.market === 'crypto' || /crypto|coin|usdt|\bbtc\b|क्रिप्टो|कॉइन/.test(s), market = crypto ? 'crypto' : 'india', company = one && one.market !== 'demo';
-  if (!nm.length && !demo.length && (/\bfree\b|muft|मुफ़्त|मुफ्त|subscription|\bpaid\b/.test(s) || /(site|website|tradomania|bot).{0,14}(price|cost|fees?)\b/.test(s)) && !/free ?fall|charges|brokerage/.test(s)) return {kind: 'ask', do: {kind: 'plans'}};
+  if (!nm.length && !demo.length && (/\bfree\b|muft|मुफ़्त|मुफ्त|subscription|\bpaid\b/.test(s) || /(site|website|tradomania|bot).{0,14}(price|cost|fees?)\b/.test(s)) && !/free ?(fall|float)|charges|brokerage/.test(s)) return {kind: 'ask', do: {kind: 'plans'}};
   if (one && /\b(ceo|founder|founded|owner|owns|chairman|headquarters?|employees|promoters?)\b|malik|मालिक/.test(s)) return {kind: 'unknown', who: one};
   const cmd = RX.cmd.test(s) && !RX.ask.test(s) && !pnl && !data, order = cmd && one && one.sym !== 'INDEX';
   if (ctx.want && one && s.split(' ').length <= 5 && !pnl && !data) return {...ctx.want, who: one};
@@ -98,6 +114,7 @@ export function understand(text, panels, ctx = {}) {
       const g = R.qty && R.buy && R.sell ? (R.sell - R.buy) * R.qty : amount(s, true) ?? R.rest.find(x => x >= 100);
       if (g != null) return {kind: 'calc', what: 'tax', gain: g, market, long: /long.?term|more than (a|one|1) year|over (a|one|1) year|saal se (zyada|upar)/.test(s) || (yrs != null && yrs > 1) ? true : /short.?term|month|mahin|same day/.test(s) && !(yrs >= 1) ? false : null};
     }
+    if ((m = s.match(/(?:lose|lost|loss of|fell|falls?|down|drops?|gira|gir) (\d+(?:\.\d+)?) ?%.{0,40}(?:recover|get back|break ?even|wapas)/))) return {kind: 'calc', what: 'recover', p: +m[1]};
     if ((m = s.match(/(?:recover|get back|bharpai|break ?even|वसूल).{0,40}?(\d+(?:\.\d+)?) ?%|(\d+(?:\.\d+)?) ?% ?(?:loss|fall|drop|girawat|gira\w*|nuksan).{0,40}(?:recover|get back|bharpai|break ?even|wapas|वसूल)/))) return {kind: 'calc', what: 'recover', p: +(m[1] || m[2])};
     if (R.buy && R.stop && (R.risk || R.cap || /how many|size|quantity|kitne|कितने/.test(s))) return {kind: 'calc', what: 'size', entry: R.buy, stop: R.stop, target: R.target || null, risk: R.risk || null, riskPct: !!R.riskPct, cap: R.cap || null, market};
     if (R.buy && R.stop && R.target) return {kind: 'calc', what: 'rr', entry: R.buy, stop: R.stop, target: R.target, market};
@@ -107,8 +124,8 @@ export function understand(text, panels, ctx = {}) {
     if (!one && yrs && (m = s.match(/(\d+(?:\.\d+)?) ?%/)) && amount(s, true) && !/\bsip\b|month|mahin|मही/.test(s)) return {kind: 'calc', what: 'grow', amount: amount(s, true), rate: +m[1], years: yrs};
   }
   // ---- practice trading
-  if (/(reset|restart|start over|fresh start|zero se|dobara shuru).{0,24}(account|practice|balance|portfolio|money)|(practice|account|portfolio).{0,14}reset/.test(s)) return {kind: 'reset', market: /demo/.test(s) ? 'demo' : 'crypto'};
-  if (cmd && RX.sell.test(s) && /\ball\b|\bmy\b|\bclose\b|\bexit\b|square|\bsab\b|poora|सब|मेरा/.test(s)) return one ? {kind: 'close', who: one} : {kind: 'port'};
+  if (/(reset|restart|start over|fresh start|zero se|dobara shuru).{0,24}(account|practice|balance|portfolio|money)|(add|more|get|need|give me).{0,12}(practice|virtual|demo) (money|balance|cash|funds)|(practice|account|portfolio).{0,14}reset/.test(s)) return {kind: 'reset', market: /demo/.test(s) ? 'demo' : 'crypto'};
+  if (cmd && RX.sell.test(s) && /\ball\b|\beverything\b|\bmy\b|\bclose\b|\bexit\b|square|\bsab\b|poora|सब|मेरा/.test(s)) return one ? {kind: 'close', who: one} : {kind: 'port'};
   if (cmd && (one || /trade|order|practi|abhyas|अभ्यास|paper|virtual/.test(s)) && !(RX.mine.test(s) && !one)) {
     if (!one) return {kind: 'trade'};
     if (one.market === 'india') return {kind: 'noindia', who: one};
@@ -119,6 +136,12 @@ export function understand(text, panels, ctx = {}) {
   }
   if ((RX.mine.test(s) || /\b(my|meri|mera)\b.{0,12}(p ?& ?l|pnl|profit|loss|money|paisa)|मेरा मुनाफ/.test(s) && !/lost|losing|recover|withdraw|deposit|nikal|lose/.test(s)) && !one && !kbFind(s)) return {kind: 'port'};
   if (/^(i want to |mujhe |main )?(buy|sell|trade|kharidna|bechna)( hai| something)?$/.test(s)) return {kind: 'trade'};
+  if (/\bi (have |had )?(bought|sold|placed|bought).{0,40}(can'?t|cannot|cant|not|nahi).{0,10}(see|find|show|dikh)|where (is|are) my (trade|order|position|coin|bitcoin)/.test(s)) return {kind: 'port'};
+  const age = s.match(/\b(?:i am|i'm|im|main|mai|age|umar)\b.{0,8}?\b(\d{1,2})\b(?! ?(%|lakh|k\b|rs|rupee|shares?|coins?|thousand))/); if (age && +age[1] < 18 && !one) return {kind: 'kb', id: 'minor', who: null};
+  if (!one) for (const [re, id] of SECTOR) if (re.test(s) && /\b(stocks?|shares?|companies|sector|list)\b|शेयर|कंपनि/.test(s) && !/\bbank ?nifty|difference|what is|kya hai/.test(s)) return {kind: 'sector', sector: id};
+  if (!one && (m = s.match(/(?:stocks?|shares?|शेयर).{0,16}(?:under|below|less than|cheaper than|se kam|से कम|se neeche) ?₹? ?(\d+)|(?:under|below|less than) ?₹? ?(\d+).{0,12}(?:stocks?|shares?|शेयर)|(\d+) ?(?:rs|rupees|₹|rupaye|रुपये)? ?(?:se kam|से कम|se neeche|ke andar).{0,14}(?:stocks?|shares?|शेयर)/))) return {kind: 'sector', under: +(m[1] || m[2] || m[3])};
+  if (/(companies|stocks|shares).{0,16}(grew|grow|growing|increas).{0,14}every (year|quarter)/.test(s)) return {kind: 'rank', by: 'growth', dir: -1};
+  if (/\b(bank|fin|it|next|midcap|auto|pharma) ?nifty\b|\bnifty (bank|it|next|midcap|auto|pharma)\b/.test(s) && !/\b(tips?|calls?)\b|option/.test(s)) return {kind: 'kb', id: 'sensex', who: null};
   // ---- company results and price history
   const wi = !/\bdata\b|results?|history|डेटा/.test(s) && RX.whatif.test(s) && (amount(s) || when(s, panels[one?.market] || panels.india) != null);
   const Pw = panels[one?.market], from = Pw ? when(s, Pw) : null, since = from == null ? null : (Pw.dates.length - 1 - from) / 12;   // "Titan data from 2015"
@@ -134,9 +157,15 @@ export function understand(text, panels, ctx = {}) {
   if (/\b3d\b|\bmap\b|heat ?map|market city|नक़्शा|नक्शा|मैप/.test(s)) return {kind: 'map', who: company ? one : null, at: when(s, panels.india)};
   if (one?.market === 'crypto' && nm.length === 1 && RX.now.test(s) && !/should|buy|sell|khari|bech/.test(s) && when(s, panels.crypto) == null) return {kind: 'live', who: one};
   if (!one && /(crypto|coins?|live|क्रिप्टो).{0,18}(prices?|rates?|bhav|भाव)|live (crypto|market)/.test(s)) return {kind: 'live'};
-  if (/lesson|teach|padha|sikha|सिखा|पढ़ा|academy|course|quiz|पाठ/.test(s)) return {kind: 'lesson', id: LESSON.find(([, re]) => re.test(s))?.[0] || null};
+  if (/lesson|teach|padha|sikha|\bsikhe|\bsikhna|\bseekh|how (do i|to|can i) learn|सिखा|सीख|पढ़ा|academy|course|quiz|पाठ/.test(s)) return {kind: 'lesson', id: LESSON.find(([, re]) => re.test(s))?.[0] || null};
   if (/(list|all|which|how many|kaun|kitne|सभी|कौन).{0,20}(stocks|shares|companies|coins|names|कंपनि|शेयर).{0,24}(have|cover|available|here|site|there|hain|hai|हैं)|^(show )?(all|list of|list) (the )?(stocks|companies|shares|coins)/.test(s)) return {kind: 'names', market};
-  const a = read(s, panels, {last: ctx.last}), kb = kbFind(s), strong = ['sip', 'goal', 'list', 'bot'].includes(a.kind) || (one && ['whatif', 'compare', 'crash'].includes(a.kind)) || (a.kind === 'about' && a.advice);
+  if (/\b(sign|log) ?(in|up|on)\b|\blogin\b|\bsignup\b|forg[oe]t.{0,12}password|(reset|change) (my )?password|साइन इन|लॉग इन|पासवर्ड/.test(s) && !/broker|demat|bank|otp/.test(s)) return {kind: 'signin'};
+  if (/\brefund|how (do i|to|can i|much (do i|to)) pay\b|\bsubscri|\bpayment (method|fail|option)|रिफंड|सब्सक्रिप्शन/.test(s) && !one) return {kind: 'ask', do: {kind: 'plans'}};
+  if (/what happened in 2020/.test(s)) return {kind: 'ask', do: {kind: 'crash2020'}};
+  if (/(best|your|the|this|does).{0,12}\bbot\b.{0,16}(profit|work|money|good|earn|kama)|(show|which).{0,10}best bot|bot.{0,10}(profit|paisa) (kama|deta)/.test(s) && !/\b(buy|test|sell)s?\b/.test(s)) return {kind: 'ask', do: {kind: 'botinfo'}};
+  if (/(which|kaun ?sa|konsa).{0,16}(coin|crypto|share|stock).{0,14}(will|explode|moon|double|badhega|jayega)|(kahan|kaha|kidhar) (lagau|lagaun|invest)/.test(s)) return {kind: 'ask', do: {kind: 'advice'}};
+  if (/\b(stocks?|shares?|options?|trade|call)\b.{0,12}\b(for|to buy) (tomorrow|today|this week|monday|intraday)|\b(kal|aaj) (ke liye|kaun sa|konsa|kya kharid)|multibagger|\b(option|stock|share|intraday|trading|nifty|btst) (tips?|calls?)$|\b(give|send) me (a |some )?(tips?|calls?)\b|(शेयर|स्टॉक) (बताओ|बताइए|बताएँ)|टिप/.test(s)) return {kind: 'ask', do: {kind: 'advice'}};
+  const a = read(s, panels, {last: one ? ctx.last : null}), kb = kbFind(s), strong = !(kb?.id === 'today' && !yrs) && kb?.id !== 'crash2008' && (['sip', 'goal', 'list', 'bot'].includes(a.kind) || (one && ['whatif', 'compare', 'crash'].includes(a.kind)) || (a.kind === 'about' && a.advice));
   if (a.kind === 'bot') return {kind: 'bot', text: raw};
   if (RX.trouble.test(s) && RX.site.test(s) && !strong && !(kb && kb.len > 6)) return {kind: 'fix', who: company ? one : null};
   if (kb && !strong) return {kind: 'kb', id: kb.id, who: company && one.sym !== 'INDEX' ? one : null};
