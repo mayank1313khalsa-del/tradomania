@@ -43,7 +43,7 @@ export function names(text, panels) {
 export function amount(text, monthly) {
   const s = norm(text), U = {k: 1e3, thousand: 1e3, hazaar: 1e3, hazar: 1e3, hajar: 1e3, 'हज़ार': 1e3, 'हजार': 1e3, lakh: 1e5, lac: 1e5, lakhs: 1e5, l: 1e5, 'लाख': 1e5, crore: 1e7, cr: 1e7, crores: 1e7, karod: 1e7, 'करोड़': 1e7, 'करोड़': 1e7, million: 1e6, sau: 100, hundred: 100, 'सौ': 100};
   const un = Object.keys(U).sort((a, b) => b.length - a.length).join('|');
-  let m = s.match(new RegExp(`(\\d+(?:\\.\\d+)?|ek|do|teen|char|paanch|panch|das|bees|one|two|five|ten|a|एक|दो|पाँच|दस) ?(${un})(?![a-z\\u0900-\\u097f])`));
+  let m = s.match(new RegExp(`(\\d+(?:\\.\\d+)?|(?<![a-z\\u0900-\\u097f])(?:ek|do|teen|char|paanch|panch|das|bees|one|two|five|ten|a|एक|दो|पाँच|दस)) ?(${un})(?![a-z\\u0900-\\u097f])`));
   if (m) return (m[1] === 'a' ? 1 : isNaN(+m[1]) ? toNum(m[1]) : +m[1]) * U[m[2]];
   m = s.match(/(?:₹|rs\.? ?|inr ?|\$|usd ?)(\d+(?:\.\d+)?)/) || s.match(/(\d+(?:\.\d+)?) ?(?:₹|rs\b|rupees?|rupay|रुप|usd|dollars?|usdt)/);
   if (m) return +m[1];
@@ -52,7 +52,7 @@ export function amount(text, monthly) {
 }
 /** Years as a length of time: "10 years", "das saal", "since" is handled by when(). */
 export function years(text) {
-  const s = norm(text), m = s.match(/(\d+(?:\.\d+)?|ek|do|teen|char|paanch|panch|das|bees|pandrah|one|two|three|four|five|ten|fifteen|twenty|a|एक|दो|तीन|पाँच|दस|पंद्रह|बीस) ?(?:years?|yrs?|saal|sal|बरस|साल)/), k = s.match(/(\d+|six|six) ?(?:months?|mahin\w*|मही\S*)/);
+  const s = norm(text), m = s.match(/(\d+(?:\.\d+)?|(?<![a-z\u0900-\u097f])(?:ek|do|teen|char|paanch|panch|das|bees|pandrah|one|two|three|four|five|ten|fifteen|twenty|a|एक|दो|तीन|पाँच|दस|पंद्रह|बीस)) ?(?:years?|yrs?|saal|sal|बरस|साल)/), k = s.match(/(\d+|six|six) ?(?:months?|mahin\w*|मही\S*)/);
   return m ? (m[1] === 'a' ? 1 : isNaN(+m[1]) ? toNum(m[1]) : +m[1]) : k ? toNum(k[1]) / 12 : null;
 }
 /** The decision index a question points at, or null. "in 2015", "march 2020", "5 years ago", "since covid". */

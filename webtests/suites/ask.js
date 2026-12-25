@@ -27,7 +27,9 @@ export async function run({n = 4000, seed = 61} = {}) {
     if (w.from) S.check(dates[a.at]?.startsWith(w.from), `"${q}" starts in ${w.from}`, {got: dates[a.at], a}); if (w.n) S.check(a.who?.length === w.n, `"${q}" names ${w.n}`, a);
     for (const k of ['dir', 'term', 'to', 'years', 'market', 'advice', 'now']) if (w[k] !== undefined) S.check(a[k] === w[k], `"${q}" has ${k}`, a);
   }
-  for (const [q, v] of [['10k', 1e4], ['1.5 lakh', 150000], ['₹ 5,000', 5000], ['das hazaar', 1e4], ['2 crore', 2e7], ['in 2015', null], ['5 years', null], ['१०,००० रुपये', 10000], ['दस हज़ार', 1e4], ['500', 500]]) { S.case(); S.check(amount(q) === v, `amount in "${q}"`, amount(q)); }
+  for (const [q, v] of [['10k', 1e4], ['1.5 lakh', 150000], ['₹ 5,000', 5000], ['das hazaar', 1e4], ['2 crore', 2e7], ['in 2015', null], ['5 years', null], ['१०,००० रुपये', 10000], ['दस हज़ार', 1e4], ['500', 500],
+    // "saal" (year) ends in "a" and "l": it is never "a lakh"
+    ['10000 lagaye hote tcs me 5 saal pehle', 10000], ['10 saal pehle 50000 lagata', 50000], ['5 saal', null], ['mera 2500 titan me 3 saal pehle', 2500], ['a lakh', 1e5], ['rs10k', 1e4], ['ek lakh 5 saal pehle', 1e5], ['5000 रुपये 10 साल पहले', 5000]]) { S.case(); S.check(amount(q) === v, `amount in "${q}"`, amount(q)); }
   S.check(years('10 years') === 10 && years('das saal') === 10 && years('6 months') === .5 && years('hello') === null, 'lengths of time');
   S.check(names('hdfc life and hdfc bank', panels).map(x => x.sym).join() === 'HDFCLIFE,HDFCBANK', 'longer names win'); S.check(!names('i want a label for my belt', panels).length, 'BEL is not found inside belt');
   S.check(read('and its worst fall?', panels, {last: {sym: 'TITAN', market: 'india', name: 'Titan'}}).who?.sym === 'TITAN', '"its" is the last name asked about');
