@@ -24,8 +24,9 @@ What runs (`scripts/engine.py`, every 5 minutes in NSE hours, hourly otherwise):
 | 10 | Analyst | trend, RSI, returns, 52-week range, daily range from a year of daily bars |
 | 11 | Big money | volume versus the same time of day on past sessions (stands in for the US-only Pelosi desk) |
 
-The site (version 3.0, in `site/`) is built for first-time investors: a guided
-setup, Beginner and Advanced modes, an Intelligence Centre that shows the
+The site (version 4.0, in `site/`) opens at one of three levels, Beginner,
+Intermediate or Elite. It has an animated stock map, a rules-only top-five bot
+with its test results, a tour in which the site shows itself, an Intelligence Centre that shows the
 engine's 15 stages, a Strategy Lab that tests ten strategies after costs, an
 AutoPilot practice book under an independent risk engine, an 11-step market
 analysis that shows its evidence,
@@ -34,6 +35,9 @@ personal paper trading with live crypto prices and delayed NSE prices, a
 never hides losses. The 1.x page is kept at `/legacy/`. Edit
 `scripts/universe.json` to change the list.
 
+- [docs/4.0/BOTS.md](docs/4.0/BOTS.md): the top-five bot, how it was tested, and why it has no proven edge
+- [docs/4.0/SEBI.md](docs/4.0/SEBI.md): the SEBI rules that shape the product
+- [docs/4.0/LAUNCH.md](docs/4.0/LAUNCH.md): domain, hosting, many users and payment
 - [docs/3.0/RELEASE.md](docs/3.0/RELEASE.md): the 3.0 release report: status of each part, the A to G comparison, rollback
 - [docs/TESTING.md](docs/TESTING.md): what was tested, with screenshots
 - [docs/LIMITATIONS.md](docs/LIMITATIONS.md): what it cannot do, and running costs

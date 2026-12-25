@@ -64,6 +64,9 @@ jobs:
       - name: Strategy Lab (reruns when a day old)
         continue-on-error: true
         run: python3 scripts/research.py --if-older 72000
+      - name: Tradomania Five (reruns when a day old)
+        continue-on-error: true
+        run: python3 scripts/five.py --if-older 72000
       - name: Save the paper portfolio, alerts, ledger and health
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}

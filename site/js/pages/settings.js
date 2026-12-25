@@ -1,7 +1,7 @@
 // Settings: how Tradomania looks and talks, your practice rules, your data, and the honest
 // small print (where the data comes from, what the tools cannot do).
 import {t, add, LANGS} from '../core/i18n.js';
-import {settings, setSettings, store, on} from '../core/store.js';
+import {settings, setSettings, store, on, LEVELS} from '../core/store.js';
 import {D} from '../core/data.js';
 import {esc, download, clamp} from '../core/util.js';
 import {icon} from '../ui/icons.js';
@@ -15,7 +15,7 @@ add({
   'st.title': ['Settings', 'सेटिंग्स', 'Settings'], 'st.sub': ['Everything here is saved in this browser.', 'यहाँ सब कुछ इसी ब्राउज़र में सुरक्षित है।', 'Yahan sab kuch isi browser mein saved hai.'],
   'st.you': ['You', 'आप', 'Aap'], 'st.name': ['Your first name (optional, for greetings)', 'आपका पहला नाम (वैकल्पिक, अभिवादन के लिए)', 'Aapka pehla naam (optional, greeting ke liye)'],
   'st.look': ['Look and language', 'रूप और भाषा', 'Look aur language'], 'st.theme': ['Theme', 'थीम', 'Theme'], 'st.mode': ['Mode', 'मोड', 'Mode'],
-  'st.modeNote': ['Beginner shows fewer numbers and explains more. Advanced shows tables, R multiples and extra statistics. Switching never loses your progress.', 'बिगिनर कम अंक और ज़्यादा व्याख्या दिखाता है। एडवांस्ड तालिकाएँ, R गुणक और अतिरिक्त आँकड़े दिखाता है। बदलने से प्रगति नहीं खोती।', 'Beginner kam numbers aur zyada explanation dikhata hai. Advanced tables, R multiples aur extra stats dikhata hai. Switch karne se progress nahi khoti.'],
+  'st.modeNote': ['Beginner keeps five simple pages. Intermediate adds research and results. Elite shows everything. Switching never loses your progress.', 'शुरुआती में पाँच आसान पेज। मध्यम में रिसर्च और नतीजे। एलीट में सब कुछ। बदलने से प्रगति नहीं खोती।', 'Beginner mein paanch simple pages. Intermediate mein research aur results. Elite mein sab kuch. Badalne se progress nahi khoti.'],
   'st.motion': ['Motion', 'मोशन', 'Motion'], 'st.motionFull': ['Full', 'पूरा', 'Full'], 'st.motionReduced': ['Reduced', 'कम', 'Kam'], 'st.motionNote': ['Reduced motion turns off animated charts, counters and transitions. Your device\'s reduce-motion setting is always respected.', 'कम मोशन एनिमेटेड चार्ट, गिनती और ट्रांज़िशन बंद करता है। आपके डिवाइस की reduce-motion सेटिंग हमेशा मानी जाती है।', 'Reduced motion animated charts, counters aur transitions band karta hai. Device ki reduce-motion setting hamesha maani jaati hai.'],
   'st.explain': ['Simple explanations under numbers', 'अंकों के नीचे आसान व्याख्या', 'Numbers ke neeche simple explanation'], 'st.lang': ['Language', 'भाषा', 'Language'],
   'st.analysis': ['Analysis defaults', 'विश्लेषण डिफ़ॉल्ट', 'Analysis defaults'], 'st.rules': ['Practice rules', 'अभ्यास नियम', 'Practice rules'],
@@ -44,7 +44,7 @@ const SOURCES = [
   ['News', 'Google News RSS and Yahoo Finance headlines, fetched by the engine for its 20 strongest candidates. Tone is a simple positive/negative word count.'],
   ['NSE holidays', '2026: NSE trading holiday circular. 2027: a tentative list, marked as such until NSE publishes its circular.'],
   ['Costs', 'Estimates for a typical Indian discount broker (brokerage ₹20 or 0.03%, STT, exchange charges, SEBI fee, stamp duty, GST, DP charge) and a 0.1% crypto fee, checked 18 Dec 2026.'],
-  ['Fonts', 'Inter, Sora, JetBrains Mono and Noto Sans Devanagari via Google Fonts (SIL Open Font License).']
+  ['Fonts', 'Instrument Sans, Bricolage Grotesque, JetBrains Mono and Noto Sans Devanagari via Google Fonts (SIL Open Font License).']
 ];
 const LIMITS = [
   'NSE prices are delayed snapshots, not a live feed. There is no free NSE bid/ask, so NSE fills are estimated from the last price plus a spread and slippage.',
@@ -66,7 +66,7 @@ export function render(v) {
       <div class="card"><h3>${icon('user')} ${esc(t('st.you'))}</h3><label class="field">${esc(t('st.name'))}<input class="input" id="sname" maxlength="40" value="${esc(s.name || '')}" autocomplete="given-name"></label></div>
       <div class="card"><h3>${icon('sun')} ${esc(t('st.look'))}</h3>
         <div class="field">${esc(t('st.theme'))}${seg('theme', [['dark', t('theme.dark')], ['light', t('theme.light')]], s.theme, 'full')}</div>
-        <div class="field">${esc(t('st.mode'))}${seg('mode', [['beginner', t('mode.beginner')], ['advanced', t('mode.advanced')]], s.mode, 'full')}<span class="small faint">${esc(t('st.modeNote'))}</span></div>
+        <div class="field">${esc(t('st.mode'))}${seg('mode', LEVELS.map(l => [l, t('mode.' + l)]), s.mode, 'full')}<span class="small faint">${esc(t('st.modeNote'))}</span></div>
         <div class="field">${esc(t('st.motion'))}${seg('motion', [['full', t('st.motionFull')], ['reduced', t('st.motionReduced')]], s.motion === 'reduced' ? 'reduced' : 'full', 'full')}<span class="small faint">${esc(t('st.motionNote'))}</span></div>
         <label class="row between field" style="flex-direction:row"><span>${esc(t('st.explain'))}</span><input type="checkbox" class="switch" id="sexplain" ${s.explain ? 'checked' : ''}></label>
         <div class="field">${esc(t('st.lang'))}${seg('lang', LANGS, s.lang, 'full')}</div></div>
@@ -95,7 +95,7 @@ export function render(v) {
   const save = patch => { const ns = setSettings(patch); applySettings(ns); return ns; };
   $('#sname').addEventListener('change', e => { save({name: e.target.value.trim().slice(0, 40)}); toast(esc(t('st.saved')), 'ok', 1600); });
   onSeg(v, 'theme', x => save({theme: x}));
-  onSeg(v, 'mode', x => { save({mode: x}); toast(esc(t(x === 'advanced' ? 'toast.adv' : 'toast.beg')), 'info', 2600); });
+  onSeg(v, 'mode', x => { save({mode: x}); toast(esc(t('lv.set', {l: t('mode.' + x)})), 'info', 2600); import('../main.js').then(m => m.rerender()); });
   onSeg(v, 'motion', x => save({motion: x}));
   onSeg(v, 'lang', x => { save({lang: x}); rerender(); });
   $('#sexplain').addEventListener('change', e => save({explain: e.target.checked}));
@@ -154,7 +154,7 @@ export function render(v) {
     location.hash = '#/home'; location.reload();
   });
   $('#onb').addEventListener('click', async () => { const m = await import('./onboarding.js'); m.start(); });
-  $('#tour').addEventListener('click', async () => { location.hash = '#/home'; const m = await import('./onboarding.js'); setTimeout(() => m.runTour(), 400); });
+  $('#tour').addEventListener('click', async () => { location.hash = '#/home'; const m = await import('../ui/autotour.js'); setTimeout(() => m.startTour(), 400); });
 
   const offData = on('paper:changed', () => { const n = $('#datanote'); if (n) n.textContent = t(PC.isCloud('india') ? 'st.dataNoteCloud' : 'st.dataNote', {kb}); });
   if (cfg.supabaseUrl && cfg.supabaseAnonKey) import('../core/backend.js').then(b => b.renderAccount($('#cloud'))).catch(err => { $('#cloud').innerHTML = `<p class="small dn">${esc(String(err.message || err))}</p>`; });

@@ -12,8 +12,19 @@ import {account, marksFor, dayKey, MARKETS} from '../core/paperctl.js';
 import * as P from '../core/paper.js';
 import {LESSONS, learnState} from '../content/lessons.js';
 import {summary as apSummary} from '../core/autopilot.js';
+import {mountStage} from '../ui/stage.js';
+import {loadFive} from '../core/five.js';
+import {levelCards} from '../main.js';
 
 add({
+  'h4.h1': ['See the market. Learn how it moves.', 'बाज़ार देखें। उसकी चाल समझें।', 'Market dekho. Uski chaal samjho.'],
+  'h4.say': ['Watch 87 stocks and coins sort themselves, see which five a rules-only bot ranks highest, and practise with virtual money.', '87 शेयर और कॉइन ख़ुद को छाँटते देखें, जानें नियमों पर चलने वाला बॉट किन पाँच को सबसे ऊपर रखता है, और वर्चुअल पैसे से अभ्यास करें।', '87 stocks aur coins ko khud sort hote dekho, jaano rules wala bot kin paanch ko sabse upar rakhta hai, aur virtual paise se practice karo.'],
+  'h4.watch': ['Watch the site run itself', 'साइट को ख़ुद चलते देखें', 'Site ko khud chalte dekho'], 'h4.map': ['Open the stock map', 'शेयर मैप खोलें', 'Stock map kholo'],
+  'h4.setup': ['Set your practice amount and language', 'अभ्यास राशि और भाषा चुनें', 'Practice amount aur language chuno'],
+  'h4.three': ['Three steps to begin', 'शुरू करने के तीन कदम', 'Shuru karne ke teen steps'],
+  'h4.s1': ['Look around', 'देखें', 'Dekho'], 'h4.s1.s': ['Open the map and tap a tile you recognise.', 'मैप खोलें और किसी जानी-पहचानी टाइल पर टैप करें।', 'Map kholo aur kisi jaani-pehchaani tile pe tap karo.'],
+  'h4.s2': ['Learn one thing', 'एक बात सीखें', 'Ek cheez seekho'], 'h4.s2.s': ['A five-minute lesson, no jargon.', 'पाँच मिनट का पाठ, बिना कठिन शब्दों के।', 'Paanch minute ka lesson, bina mushkil shabdon ke.'],
+  'h4.s3': ['Practise', 'अभ्यास करें', 'Practice karo'], 'h4.s3.s': ['Place a pretend trade with virtual money.', 'वर्चुअल पैसे से नकली ट्रेड लगाएँ।', 'Virtual paise se nakli trade lagao.'],
   'home.cta': ['Start an analysis', 'विश्लेषण शुरू करें', 'Analysis shuru karo'],
   'home.cta.s': ['Pick any stock or coin. Watch 11 real checks run, step by step, with every number explained.', 'कोई भी शेयर या कॉइन चुनें। 11 असली जाँचें कदम-दर-कदम चलती देखें, हर अंक की व्याख्या के साथ।', 'Koi bhi stock ya coin chuno. 11 real checks step-by-step chalte dekho, har number explain hoga.'],
   'home.wallet': ['Your practice wallet', 'आपका अभ्यास वॉलेट', 'Aapka practice wallet'],
@@ -65,25 +76,26 @@ export function render(v) {
   const s = settings();
   let market = s.homeMarket === 'crypto' ? 'crypto' : 'india';
   const offs = [];
+  let stage = null, dead = false;
+  v.innerHTML = `<section class="lead"><div><h1>${esc(t('h4.h1'))}</h1><p class="say">${esc(t('h4.say'))}</p><div class="row"><button type="button" class="btn sun" data-tour>${icon('play')}${esc(t('h4.watch'))}</button><a class="btn" href="#/map">${esc(t('h4.map'))}</a></div></div><div id="stagehost"></div></section><div id="homebody"></div>`;
+  const body = v.querySelector('#homebody'), host = v.querySelector('#stagehost');
+  loadFive().then(d => { if (!dead) stage = mountStage(host, d.markets.india, {onPick: () => { location.hash = '#/map'; }}); }).catch(() => host.remove());
+  body.addEventListener('click', e => { if (e.target.closest('[data-setup]')) import('./onboarding.js').then(m => m.start()); });
   const draw = () => {
     const now = new Date(), st = nseStatus(now, newestStockDay() || null);
     const age = engineAgeMs();
-    v.innerHTML = `
-    <section class="hero stack" style="gap:14px">
-      <div class="row between" style="align-items:flex-start">
-        <div><h1>${esc(fmtDateIST(now).replace(/ \d{4}$/, ''))}</h1></div>
-        ${seg('hm', [['india', esc(t('market.india'))], ['crypto', esc(t('market.crypto'))]], market)}
-      </div>
-      <div class="row small muted" style="gap:14px" id="clockrow">${clockRow(st, age)}</div>
+    const lv = settings().mode, st1 = (ic, k, href) => `<a class="card link" href="${href}">${icon(ic)}<h3 style="margin:12px 0 4px">${esc(t(k))}</h3><p class="muted small" style="margin:0">${esc(t(k + '.s'))}</p></a>`;
+    body.innerHTML = `
+    <section class="section" id="levels"><div class="row between" style="margin-bottom:12px"><h2 style="margin:0">${esc(t('lv.title'))}</h2><button type="button" class="linkbtn" data-setup>${icon('settings')}${esc(t('h4.setup'))}</button></div>${levelCards(settings().onboarded ? lv : '')}</section>
+    ${lv === 'beginner' ? `<section class="section"><h2>${esc(t('h4.three'))}</h2><div class="steps3">${st1('data', 'h4.s1', '#/map')}${st1('learn', 'h4.s2', '#/learn')}${st1('trade', 'h4.s3', '#/trade')}</div></section>
+      <div class="grid g2 section">${learnCard()}${walletCard(market)}</div>` : `
+    <section class="section"><div class="row between" style="margin-bottom:12px"><div class="row small muted" style="gap:14px" id="clockrow">${clockRow(st, age)}</div>${seg('hm', [['india', esc(t('market.india'))], ['crypto', esc(t('market.crypto'))]], market)}</div>
       ${!D.engine ? `<div class="banner risk">${icon('warn')}<div>${esc(t('home.noData'))}</div></div>` : age > 3 * 3600e3 && st.open ? `<div class="banner warn">${icon('clock')}<div>${esc(t('home.dataStale', {ago: ago(age, t)}))}</div></div>` : ''}
-      <div class="row" style="margin-top:4px"><a class="btn ai" href="#/analysis" style="min-height:52px;font-size:16px">${icon('ai')}${esc(t('home.cta'))}</a></div>
-      <p class="small muted" style="margin:0">${esc(t('home.cta.s'))}</p>
-    </section>
-    <section class="section" style="margin-top:16px">${nextCard(market)}</section>
-    <div class="grid g2" style="margin-top:16px">${walletCard(market)}${pilotCard()}</div>
+      ${nextCard(market)}</section>
+    <div class="grid g2" style="margin-top:16px">${walletCard(market)}${lv === 'elite' ? pilotCard() : learnCard()}</div>
     ${opportunities(market)}
     <div class="grid g2 section">${overviewCard(market)}${moodCard(market)}</div>
-    <div class="grid g2" style="margin-top:16px">${learnCard()}${engineCard()}</div>
+    ${lv === 'elite' ? `<div class="grid g2" style="margin-top:16px">${learnCard()}${engineCard()}</div>` : ''}`}
     <p class="footnote">${esc(t('c.notAdvice'))} ${esc(t('data.delayedNote'))}</p>`;
     animateNumbers(v); fillRings(v);
     onRowClick(v, sym => location.hash = '#/discover/' + encodeURIComponent(sym));
@@ -96,7 +108,7 @@ export function render(v) {
   addEventListener('t2:data', redraw);
   offs.push(on('paper:changed', () => { const el = v.querySelector('#wallet'); if (el) { el.outerHTML = walletCard(market); animateNumbers(v); } }));
   offs.push(on('autopilot', () => { const el = v.querySelector('#pilot'); if (el) el.outerHTML = pilotCard(); const nx = v.querySelector('#next'); if (nx) nx.outerHTML = nextCard(market); }));
-  return () => { clearInterval(tick); removeEventListener('t2:data', redraw); offs.forEach(f => f()); };
+  return () => { dead = true; stage?.stop(); clearInterval(tick); removeEventListener('t2:data', redraw); offs.forEach(f => f()); };
 }
 
 function clockRow(st, age) {

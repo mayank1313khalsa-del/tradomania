@@ -30,15 +30,6 @@ add({
   'onb.ready.s': ['Everything you do here uses pretend money. Real-money trading is switched off.', 'यहाँ सब कुछ नकली पैसे से होता है। असली पैसे की ट्रेडिंग बंद है।', 'Yahan sab kuch pretend money se hota hai. Real-money trading band hai.'],
   'onb.tour': ['Take the 1-minute tour', '1 मिनट का टूर लें', '1-minute tour lo'], 'onb.go': ['Start exploring', 'शुरू करें', 'Shuru karo'],
   'onb.start': ['Get started', 'शुरू करें', 'Shuru karo'], 'onb.skipAll': ['Skip setup', 'सेटअप छोड़ें', 'Setup skip karo'],
-  'tour.home': ['Home shows the market today, your practice wallet, and what to do next.', 'होम पर आज का बाज़ार, आपका अभ्यास वॉलेट और आगे क्या करें दिखता है।', 'Home pe aaj ka market, aapka practice wallet aur next step dikhta hai.'],
-  'tour.discover': ['Discover lists every stock and coin with simple charts. Tap one to look closer.', 'खोजें में हर शेयर और कॉइन सरल चार्ट के साथ है। करीब से देखने के लिए टैप करें।', 'Discover mein har stock aur coin simple chart ke saath hai. Tap karke kareeb se dekho.'],
-  'tour.analysis': ['Market analysis runs 11 real checks on a stock and shows every step, the data it used and the maths. They are fixed rules and statistics, not an AI model.', 'बाज़ार विश्लेषण किसी शेयर पर 11 असली जाँच चलाता है और हर कदम, इस्तेमाल हुआ डेटा और गणित दिखाता है। ये तय नियम और आँकड़े हैं, कोई AI मॉडल नहीं।', 'Market analysis ek stock pe 11 real checks chalata hai aur har step, data aur maths dikhata hai. Yeh fixed rules aur statistics hain, koi AI model nahin.'],
-  'tour.trade': ['Paper Trading is your practice wallet: buy, sell, set stops and targets with pretend money.', 'पेपर ट्रेडिंग आपका अभ्यास वॉलेट है: नकली पैसे से ख़रीदें, बेचें, स्टॉप और टारगेट लगाएँ।', 'Paper Trading aapka practice wallet hai: pretend money se buy, sell, stop aur target lagao.'],
-  'tour.learn': ['Learn has short lessons with practice questions, in your language.', 'सीखें में आपकी भाषा में छोटे पाठ और अभ्यास प्रश्न हैं।', 'Seekho mein aapki language mein chhote lessons aur practice questions hain.'],
-  'tour.portfolio': ['Portfolio shows every result, wins and losses alike, with nothing hidden.', 'पोर्टफ़ोलियो हर नतीजा दिखाता है, जीत और हार दोनों, कुछ छिपाए बिना।', 'Portfolio har result dikhata hai, jeet aur haar dono, kuch chhupaye bina.'],
-  'tour.mode': ['Switch between Beginner and Advanced any time. Nothing is lost.', 'शुरुआती और एडवांस्ड के बीच कभी भी बदलें। कुछ नहीं खोता।', 'Beginner aur Advanced ke beech kabhi bhi switch karo. Kuch nahi khota.'],
-  'tour.explain': ['Stuck on a word? Tap "Explain simply" or any ⓘ for a plain explanation.', 'किसी शब्द पर अटके? "आसान भाषा में समझाएँ" या किसी ⓘ पर टैप करें।', 'Kisi word pe atke? "Simple mein samjhao" ya kisi ⓘ pe tap karo.'],
-  'tour.step': ['{i} of {n}', '{n} में से {i}', '{n} mein se {i}']
 });
 
 const CAP = {india: [25000, 100000, 500000], crypto: [100, 1000, 10000]};
@@ -46,7 +37,7 @@ export function start() {
   let i = 0;
   // A budget carried over from Tradomania 1.x becomes the suggested practice amount.
   const kept = store.get('rules', {}), fit = (v, lo, hi, d) => +v >= lo && +v <= hi ? +v : d;
-  const ans = {markets: 'both', experience: 'beginner', goal: 'learn', capIndia: fit(kept.india?.budget, 1000, 1e8, 100000), capCrypto: fit(kept.crypto?.budget, 10, 1e6, 1000), lang: settings().lang || 'en', name: ''};
+  const ans = {markets: 'both', experience: {intermediate: 'intermediate', elite: 'experienced'}[settings().mode] || 'beginner', goal: 'learn', capIndia: fit(kept.india?.budget, 1000, 1e8, 100000), capCrypto: fit(kept.crypto?.budget, 10, 1e6, 1000), lang: settings().lang || 'en', name: ''};
   const root = document.createElement('div'); root.className = 'onb'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', t('onb.welcome'));
   const behind = [...document.body.children];   // keyboard and screen-reader focus stay in the setup until it closes
@@ -91,7 +82,7 @@ export function start() {
   root.addEventListener('input', e => { const inp = e.target.closest('[data-capin]'); if (!inp) return; const v = +inp.value; if (v > 0) { if (inp.dataset.capin === 'india') ans.capIndia = Math.max(1000, v); else ans.capCrypto = Math.max(10, v); } for (const b of root.querySelectorAll(`[data-cap="${inp.dataset.capin}"]`)) b.setAttribute('aria-pressed', +b.dataset.v === v); });
   async function finish(tour, skipped) {
     const s = {onboarded: true, lang: ans.lang, name: ans.name.slice(0, 40)};
-    if (!skipped) Object.assign(s, {markets: ans.markets, experience: ans.experience, goal: ans.goal, mode: ans.experience === 'experienced' ? 'advanced' : 'beginner', homeMarket: ans.markets === 'crypto' ? 'crypto' : 'india'});
+    if (!skipped) Object.assign(s, {markets: ans.markets, experience: ans.experience, goal: ans.goal, mode: {beginner: 'beginner', intermediate: 'intermediate', experienced: 'elite'}[ans.experience], homeMarket: ans.markets === 'crypto' ? 'crypto' : 'india'});
     setSettings(s);
     if (!skipped) {
       store.set('capital', {india: ans.capIndia, crypto: ans.capCrypto});
@@ -100,7 +91,7 @@ export function start() {
     for (const x of behind) x.inert = false;
     root.remove();
     const mod = await import('../main.js'); mod.rerender();
-    if (tour) setTimeout(runTour, 500);
+    if (tour) import('../ui/autotour.js').then(m => setTimeout(m.startTour, 500));
   }
   paint();
 }
@@ -109,32 +100,4 @@ function illus(k) {
     ${Array.from({length: 16}, (_, j) => { const x = 20 + j * 23, up = [1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1][j], h = 14 + (j * 37 % 22), y = 80 - j * 3 - (up ? h : 0); return `<g style="animation:fadeUp .5s ${j * 0.06}s both"><line x1="${x + 5}" x2="${x + 5}" y1="${y - 8}" y2="${y + h + 8}" stroke="${up ? 'var(--em)' : 'var(--rd)'}"/><rect x="${x}" y="${y}" width="10" height="${h}" rx="2" fill="${up ? 'var(--em)' : 'var(--rd)'}"/></g>`; }).join('')}
     <path d="M10 100 C 120 90, 200 70, 390 20" stroke="url(#oa)" stroke-width="3" fill="none" stroke-dasharray="500" stroke-dashoffset="500" style="animation:dash 2s .4s forwards"/><style>@keyframes dash{to{stroke-dashoffset:0}}</style></svg>`;
   return `<svg viewBox="0 0 400 120" width="100%" height="120"><circle cx="200" cy="60" r="34" fill="var(--em-soft)" stroke="var(--em)" stroke-width="2"/><path d="m184 60 11 11 22-22" fill="none" stroke="var(--em)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="60" stroke-dashoffset="60" style="animation:dash .8s .2s forwards"/><style>@keyframes dash{to{stroke-dashoffset:0}}</style></svg>`;
-}
-
-// ---------------------------------------------------------------- guided tour (spotlight)
-export function runTour() {
-  const desktop = matchMedia('(min-width:1024px)').matches;
-  const steps = [['.tabbar a[data-r=home]', 'tour.home'], ['.tabbar a[data-r=discover]', 'tour.discover'], ['.tabbar a[data-r=analysis]', 'tour.analysis'], ['.tabbar a[data-r=trade]', 'tour.trade'],
-    ['.tabbar a[data-r=learn]', 'tour.learn'], ['.tabbar a[data-r=portfolio]', 'tour.portfolio'], ['#modesw', 'tour.mode'], ['#explainfab', 'tour.explain']];
-  let i = 0;
-  const hole = document.createElement('div'); hole.className = 'tour-hole';
-  const tip = document.createElement('div'); tip.className = 'tour-tip'; tip.setAttribute('role', 'dialog'); tip.setAttribute('aria-live', 'polite');
-  document.body.append(hole, tip);
-  const end = () => { hole.remove(); tip.remove(); removeEventListener('keydown', key); setSettings({tour: true}); };
-  const key = e => { if (e.key === 'Escape') end(); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
-  addEventListener('keydown', key);
-  const go = d => { i += d; if (i >= steps.length) return end(); i = Math.max(0, i); show(); };
-  const show = () => {
-    const el = $(steps[i][0]); if (!el || !el.offsetParent) return go(1);
-    const r = el.getBoundingClientRect(), pad = 6;
-    Object.assign(hole.style, {left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px'});
-    tip.innerHTML = `<div class="eyebrow">${esc(t('tour.step', {i: i + 1, n: steps.length}))}</div><p style="margin:8px 0 14px;font-size:15px">${esc(t(steps[i][1]))}</p><div class="row between"><button class="linkbtn" data-t="end">${esc(t('c.skip'))}</button><div class="row">${i ? `<button class="btn sm ghost" data-t="prev">${esc(t('c.back'))}</button>` : ''}<button class="btn sm primary" data-t="next">${esc(t(i === steps.length - 1 ? 'c.done' : 'c.next'))}</button></div></div>`;
-    const tw = Math.min(330, innerWidth * 0.9), below = r.bottom + 14 + 170 < innerHeight;
-    let left = desktop && r.right + tw + 20 < innerWidth && steps[i][0].startsWith('.tabbar') ? r.right + 16 : Math.min(Math.max(10, r.left + r.width / 2 - tw / 2), innerWidth - tw - 10);
-    let top = desktop && steps[i][0].startsWith('.tabbar') ? r.top - 10 : below ? r.bottom + 14 : r.top - 14 - tip.offsetHeight;
-    Object.assign(tip.style, {left: left + 'px', top: Math.max(10, top) + 'px'});
-    tip.querySelector('[data-t=next]').focus();
-  };
-  tip.addEventListener('click', e => { const a = e.target.closest('[data-t]')?.dataset.t; if (a === 'end') end(); if (a === 'next') go(1); if (a === 'prev') go(-1); });
-  show();
 }

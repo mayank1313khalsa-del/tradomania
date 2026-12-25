@@ -203,7 +203,7 @@ export function sparkSVG(a, up, w = 96, h = 34) {
 }
 export function ringSVG(frac, size = 64, color = 'var(--cy)', label = '') {
   const r = size / 2 - 6, c = 2 * Math.PI * r, off = c * (1 - Math.max(0, Math.min(1, frac)));
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(label)}"><g class="ring" style="transform-origin:center"><circle class="bg" cx="${size / 2}" cy="${size / 2}" r="${r}"/><circle class="fg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color}" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-off="${off}"/></g><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="var(--text)" font-family="Sora,Inter" font-weight="700" font-size="${size * .26}">${esc(label)}</text></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(label)}"><g class="ring" style="transform-origin:center"><circle class="bg" cx="${size / 2}" cy="${size / 2}" r="${r}"/><circle class="fg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color}" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-off="${off}"/></g><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="var(--text)" font-family="Bricolage Grotesque,system-ui" font-weight="700" font-size="${size * .26}">${esc(label)}</text></svg>`;
 }
 export function fillRings(root) { requestAnimationFrame(() => requestAnimationFrame(() => { for (const c of root.querySelectorAll('.ring .fg[data-off]')) c.style.strokeDashoffset = c.dataset.off; })); }
 export function gaugeSVG(frac, size = 150) {  // half-circle market-mood gauge, 0 = all down, 1 = all up

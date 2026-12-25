@@ -26,5 +26,10 @@ export const DEFAULT_SETTINGS = {
   onboarded: false, lang: 'en', theme: 'dark', mode: 'beginner', motion: 'full', explain: false, name: '',
   markets: 'both', experience: 'beginner', goal: 'learn', homeMarket: 'india', tour: false, analysisPace: 'paced', simN: 20000, seed: 19
 };
-export function settings() { return {...DEFAULT_SETTINGS, ...store.get('settings', {})}; }
+export const LEVELS = ['beginner', 'intermediate', 'elite'];
+export function settings() {
+  const s = {...DEFAULT_SETTINGS, ...store.get('settings', {})};
+  if (!LEVELS.includes(s.mode)) s.mode = s.mode === 'advanced' ? 'elite' : 'beginner';   // 3.0 had two modes; Advanced is now Elite
+  return s;
+}
 export function setSettings(patch) { const s = {...settings(), ...patch}; store.set('settings', s); return s; }

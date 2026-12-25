@@ -1,0 +1,53 @@
+# From preview to a paid site on your own domain
+
+Steps marked **owner** need your identity, money or signature, so only you can do them.
+
+## 1. Settle what may be sold (owner)
+
+- Choose education or research, and have a lawyer confirm it: [SEBI.md](SEBI.md).
+- Get a data licence. [Yahoo says](https://help.yahoo.com/kb/finance/SLN2310.html) its finance data must not be
+  redistributed, and [NSE's policy](https://www.nseindia.com/static/market-data/nse-data-policy) puts
+  redistribution under separate agreements. Ask NSE Data & Analytics for a quote for old, end-of-day prices.
+  Check Binance's terms for the crypto prices too.
+
+## 2. Domain and hosting
+
+1. **Owner:** buy the domain from any registrar.
+2. **Owner:** open an account with a host. GitHub Pages is
+   [not meant for running an online business](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+   and has a soft limit of 100 GB a month. The site is plain files, so any static host works. Cloudflare Pages
+   [advertises unlimited bandwidth](https://www.cloudflare.com/products/pages) and allows
+   [20,000 files](https://developers.cloudflare.com/pages/platform/limits) on its free plan; this site has about 240.
+   Read the host's terms on commercial use first.
+3. Change the publish step in `.github/workflows/live.yml` to the new host. Its count limits matter: this workflow
+   publishes every 5 minutes in market hours, and hosts can limit or charge for each deploy.
+4. Add the domain in the host's dashboard, and copy the DNS records it shows into the registrar.
+5. Remove `noindex` from `site/index.html` so that search engines can list the site.
+
+## 3. Many users
+
+- Pages, map, lessons and bot results are static files, so more visitors need no extra server work.
+- Practice accounts live in each visitor's browser until cloud accounts are on. Setup and costs:
+  [BACKEND.md](../BACKEND.md).
+- Load has not been tested. Test cloud accounts at the size you expect before you advertise.
+
+## 4. Payment
+
+The Plans page has a price and a checkout link for each level in `site/config.js`, empty for now. **A link is not
+a lock.** Every level is open to everyone today, and code in a browser cannot stop someone who has not paid.
+
+Before charging, in this order:
+
+1. Switch on cloud accounts, so that a payment belongs to a person.
+2. **Owner:** open a payment account and pass its identity checks.
+3. Build a server function that receives the payment provider's webhook, checks its signature on the raw body
+   ([Razorpay's guide](https://razorpay.com/docs/payments/subscriptions/integration-guide)), and records the plan.
+4. Serve paid data only from the server after checking that record. **Not built yet.**
+5. **Owner:** publish terms, a privacy policy and a refund policy.
+6. Test a payment, a failed payment, a cancellation and a refund in the provider's test mode.
+7. Fill in `plans` in `site/config.js`.
+
+## 5. Release and rollback
+
+Releasing means fast-forwarding `main` to `tradomania-4.0` and pushing. To undo it, follow
+[DEPLOY.md](../DEPLOY.md) with a backup branch made from `main` just before the release.
