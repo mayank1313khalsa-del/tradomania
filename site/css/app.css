@@ -67,6 +67,8 @@ small,.small{font-size:13px}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 :focus-visible{outline:2.5px solid var(--cy);outline-offset:2px;border-radius:6px}
 #view:focus{outline:none}
+/* while the first page is on its way: a title, a line and a card, so a slow network never looks like a broken site */
+#view:empty::before{content:'';display:block;height:min(70vh,560px);margin-top:20px;border-radius:14px;background:linear-gradient(var(--surface3),var(--surface3)) 0 0/min(420px,70%) 44px no-repeat,linear-gradient(var(--surface2),var(--surface2)) 0 64px/min(300px,50%) 16px no-repeat,linear-gradient(var(--surface2),var(--surface2)) 0 108px/100% 100% no-repeat}
 ::selection{background:var(--cy-soft)}
 img,svg,canvas{display:block;max-width:100%}
 .ic{display:inline-block;width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
