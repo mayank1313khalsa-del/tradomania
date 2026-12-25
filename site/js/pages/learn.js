@@ -149,7 +149,7 @@ function examplePath(seed, n = 75, start = 100, vol = 0.004, drift = 0.0002, gap
   return out;
 }
 const inr = v => money(v, 'INR', {d: 2});
-const WIDGETS = {
+export const WIDGETS = {
   ownership(el) {
     el.innerHTML = sl('own', t('w.shares'), 1, 1000, 1, 50) + `<div class="row" style="gap:16px;margin-top:10px"><svg viewBox="0 0 200 200" width="140" height="140" id="grid" aria-hidden="true"></svg><div><div class="big" id="ownp">5%</div><div class="small muted">${esc(t('w.ofCompany'))}</div></div></div>`;
     bindRange(el, 'own', v => {

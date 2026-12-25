@@ -3,8 +3,8 @@ import {esc} from '../core/util.js';
 const wide = () => innerWidth < 640 ? 350 : 720, H = 300, L = 8, R = 78, T = 10, B = 26;
 export const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
 /** series: [{name, col, pts: [[date, value], ...], dash}], all on the same dates; the last one is drawn on top. */
-export function lines(series, fmt, label, h = H) {
-  const W = wide(), n = series[0].pts.length, all = series.flatMap(s => s.pts.map(p => p[1])).filter(v => v > 0), lo0 = Math.min(...all), hi0 = Math.max(...all), base = series[0].pts.find(p => p[1] > 0)[1];
+export function lines(series, fmt, label, h = H, W = wide()) {
+  const n = series[0].pts.length, all = series.flatMap(s => s.pts.map(p => p[1])).filter(v => v > 0), lo0 = Math.min(...all), hi0 = Math.max(...all), base = series[0].pts.find(p => p[1] > 0)[1];
   let lo = Math.floor(Math.log2(lo0 / base) - 1e-9), hi = Math.ceil(Math.log2(hi0 / base) + 1e-9), st = 1; if (hi - lo > 6) st = Math.ceil((hi - lo) / 6); if (hi === lo) hi++;
   const X = i => L + i / Math.max(1, n - 1) * (W - L - R), Y = v => T + (hi - Math.log2(v / base)) / (hi - lo) * (h - T - B);
   const grid = []; for (let p = lo; p <= hi; p += st) grid.push(`<line x1="${L}" x2="${W - R}" y1="${Y(base * 2 ** p)}" y2="${Y(base * 2 ** p)}" stroke="var(--line)"/><text x="${W - R + 6}" y="${Y(base * 2 ** p) + 4}">${esc(fmt(base * 2 ** p))}</text>`);

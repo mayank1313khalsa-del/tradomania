@@ -11,7 +11,8 @@ Steps marked **owner** need your identity, money or signature, so only you can d
 - Get a data licence. [Yahoo says](https://help.yahoo.com/kb/finance/SLN2310.html) its finance data must not be
   redistributed, and [NSE's policy](https://www.nseindia.com/static/market-data/nse-data-policy) puts
   redistribution under separate agreements. Ask NSE Data & Analytics for a quote for old, end-of-day prices.
-  Check Binance's terms for the crypto prices too.
+  Check Binance's terms for the crypto prices too. The help bot's company results and downloads come from Yahoo as
+  well, so they need a licensed source too: [HELP.md](HELP.md).
 
 ## 2. Domain and hosting
 

@@ -16,22 +16,26 @@ const ROUTES = {
   analysis: () => import('./pages/analysis.js'), autopilot: () => import('./pages/autopilot.js'), trade: () => import('./pages/trade.js'),
   lab: () => import('./pages/lab.js'), portfolio: () => import('./pages/portfolio.js'), learn: () => import('./pages/learn.js'),
   map: () => import('./pages/map.js'), five: () => import('./pages/five.js'), plans: () => import('./pages/plans.js'), studio: () => import('./pages/studio.js'),
-  settings: () => import('./pages/settings.js'), health: () => import('./pages/health.js')
+  settings: () => import('./pages/settings.js'), health: () => import('./pages/health.js'), help: () => import('./pages/help.js')
 };
 // What the menu shows at each level. The first four sit in the phone tab bar; everything else, including the
 // tools of higher levels, opens from More, so no page is ever locked away.
 const ALL = {home: ['home', 'nav.home'], map: ['data', 'nav.map', 'nav.map.s'], five: ['target', 'nav.five'], studio: ['ai', 'nav.studio', 'nav.studio.s'], trade: ['trade', 'nav.trade', 'nav.trade.s'], learn: ['learn', 'nav.learn'],
   discover: ['discover', 'nav.discover'], intelligence: ['network', 'nav.intelligence'], portfolio: ['portfolio', 'nav.portfolio'], autopilot: ['pilot', 'nav.autopilot'], lab: ['lab', 'nav.lab'],
-  plans: ['spark', 'nav.plans'], settings: ['settings', 'nav.settings'], health: ['pulse', 'nav.health']};
+  plans: ['spark', 'nav.plans'], settings: ['settings', 'nav.settings'], health: ['pulse', 'nav.health'], help: ['chat', 'nav.help']};
 const MENU = {beginner: ['home', 'map', 'five', 'studio', 'trade', 'learn'], intermediate: ['home', 'map', 'five', 'studio', 'trade', 'discover', 'intelligence', 'portfolio', 'learn'],
   elite: ['home', 'map', 'five', 'studio', 'trade', 'discover', 'intelligence', 'lab', 'autopilot', 'portfolio', 'learn']};
-const FOOT = {beginner: ['plans', 'settings'], intermediate: ['plans', 'settings'], elite: ['plans', 'settings', 'health']};
+const FOOT = {beginner: ['help', 'plans', 'settings'], intermediate: ['help', 'plans', 'settings'], elite: ['help', 'plans', 'settings', 'health']};
 const NAV_OF = {analysis: 'intelligence'};   // a page that belongs to a section shown under another name
 // links from the old site and from 2.0 keep working
 const LEGACY = {picks: 'home', book: 'portfolio/engine', desks: 'intelligence', market: 'discover', search: 'discover', planner: 'analysis', rules: 'settings', claude: 'intelligence',
   engine: 'intelligence', academy: 'learn', trust: 'health', system: 'health', strategy: 'lab', bot: 'studio', bots: 'studio', city: 'map'};
 
-let cleanup = null, current = '', navSeq = 0;
+let cleanup = null, current = '', navSeq = 0, helpBot = null;
+/** The help bot loads on the first click, so it costs nothing until someone needs it. */
+export async function openHelp(text) {
+  try { helpBot = await import('./ui/helpbot.js'); helpBot.openHelp(text); } catch (e) { console.warn(e); toast(esc(t('data.failed', {e: 'help bot'})), 'err'); }
+}
 const view = () => $('#view');
 
 export function applySettings(s = settings()) {
@@ -73,7 +77,9 @@ function shell() {
       <button type="button" class="morebtn" id="morebtn" aria-haspopup="dialog">${icon('more')}<span>${esc(t('nav.more'))}</span></button></nav>
     <main id="view" tabindex="-1"></main>
   </div>
-  <button class="explainfab" id="explainfab" aria-pressed="${s.explain}" aria-label="${esc(t('explain.btn'))}">${icon('bulb')}<span>${esc(t('explain.btn'))}</span></button>`;
+  <div class="fabs"><button type="button" class="explainfab" id="explainfab" aria-pressed="${s.explain}" aria-label="${esc(t('explain.btn'))}">${icon('bulb')}<span>${esc(t('explain.btn'))}</span></button>
+  <button type="button" class="helpfab" id="helpfab" aria-label="${esc(t('hb.open'))}">${icon('chat')}<span>${esc(t('nav.help'))}</span></button></div>`;
+  $('#helpfab').addEventListener('click', () => openHelp());
   $('#modesw').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) setLevel(b.dataset.mode); });
   $('#levelbtn').addEventListener('click', levelSheet);
   $('#themebtn').addEventListener('click', () => { const ns = setSettings({theme: settings().theme === 'light' ? 'dark' : 'light'}); applySettings(ns); $('#themebtn').innerHTML = icon(ns.theme === 'light' ? 'moon' : 'sun'); });
@@ -105,6 +111,7 @@ function statusPill() { const el = $('#statuspill'); if (el) el.innerHTML = stat
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-term]'); if (b) { e.preventDefault(); explainTerm(b.dataset.term); return; }
   const l = e.target.closest('[data-level]'); if (l) { closeSheets(); setLevel(l.dataset.level); return; }
+  const q = e.target.closest('[data-help]'); if (q) { openHelp(q.dataset.help); return; }
   if (e.target.closest('[data-tour]')) import('./ui/autotour.js').then(m => m.startTour());
 });
 setInterval(statusPill, 15000);
@@ -142,7 +149,7 @@ async function route() {
   if (!same) { scrollTo({top: 0, behavior: 'instant'}); v.focus({preventScroll: true}); }
   document.title = t('nav.' + key) + ' · Tradomania';
 }
-export const rerender = () => { current = ''; shell(); route(); };
+export const rerender = () => { current = ''; shell(); helpBot?.restore(); route(); };
 
 // A sign-in link from a cloud-accounts email (backend.js) lands with its tokens in the address:
 // keep them out of the router and the address bar, and hand them to backend.js.

@@ -9,4 +9,6 @@ function load(f) {
   return cache[f];
 }
 export const loadFive = () => load('five.json');
+/** Company results by scripts/results.py: {built_at, syms: {SYM: {y, q, cur}}}. */
+export const loadResults = () => load('results.json');
 export const loadHistory = market => load(`history-${market === 'crypto' ? 'crypto' : 'india'}.json`);

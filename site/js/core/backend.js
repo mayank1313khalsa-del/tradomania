@@ -132,6 +132,11 @@ async function call(market, op, args) {
   state.checked = Date.now();
   return r.data;
 }
+/** An open question for the help bot, answered on the server: {say, show} or {error}. */
+export async function askHelp(q) {
+  const r = await authed('/functions/v1/help' + (REGION ? '?forceFunctionRegion=' + REGION : ''), {method: 'POST', body: q});
+  return r.ok ? r.data : {error: r.status === 401 ? 'signIn' : r.status === 429 ? 'rateLimit' : r.data?.error || 'server'};
+}
 async function rows(select) {
   const r = await authed('/rest/v1/paper_accounts?select=' + select);
   if (!r.ok) throw new Error(errOf(r));

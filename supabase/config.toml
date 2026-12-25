@@ -4,5 +4,8 @@ project_id = "tradomania"
 [functions.paper]
 verify_jwt = true      # only signed-in visitors; the function checks the user again itself
 
+[functions.help]
+verify_jwt = true      # the help bot's open questions; off until ANTHROPIC_API_KEY is set (docs/4.0/HELP.md)
+
 [functions.prices]
 verify_jwt = false     # called by pg_cron with the x-worker-secret header instead

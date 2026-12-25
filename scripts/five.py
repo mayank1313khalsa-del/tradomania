@@ -90,7 +90,8 @@ def yahoo(sym):
         if not o or not c or not a or min(o, c, a) <= 0:
             continue
         f = a / c
-        rows[(dt.datetime(1970, 1, 1) + dt.timedelta(seconds=ts + off)).strftime("%Y-%m-%d")] = [o * f, a, c * (q["volume"][i] or 0)]
+        v = q["volume"][i] or 0            # shares for a stock, but already US dollars for a coin
+        rows[(dt.datetime(1970, 1, 1) + dt.timedelta(seconds=ts + off)).strftime("%Y-%m-%d")] = [o * f, a, v if sym.endswith("-USD") else c * v]
     out = [[d] + rows[d] for d in sorted(rows)]
     if CACHE:
         os.makedirs(CACHE, exist_ok=True)

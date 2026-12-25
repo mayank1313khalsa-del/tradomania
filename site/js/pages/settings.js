@@ -1,7 +1,7 @@
 // Settings: how Tradomania looks and talks, your practice rules, your data, and the honest
 // small print (where the data comes from, what the tools cannot do).
 import {t, add, LANGS} from '../core/i18n.js';
-import {settings, setSettings, store, on, LEVELS} from '../core/store.js';
+import {settings, setSettings, store, on, LEVELS, backup, eraseAll} from '../core/store.js';
 import {D, education} from '../core/data.js';
 import {esc, download, clamp} from '../core/util.js';
 import {icon} from '../ui/icons.js';
@@ -131,9 +131,7 @@ export function render(v) {
   rulesForm();
 
   $('#exp').addEventListener('click', () => {
-    const out = {app: 'tradomania', v: 2, at: new Date().toISOString(), data: {}};
-    for (const k of Object.keys(localStorage)) if (k.startsWith('t2:')) out.data[k] = localStorage.getItem(k);
-    download(`tradomania-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(out), 'application/json');
+    download(`tradomania-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup()), 'application/json');
   });
   $('#imp').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -151,7 +149,7 @@ export function render(v) {
   });
   $('#wipe').addEventListener('click', async () => {
     if (!(await confirmBox({title: t('st.wipeQ'), body: esc(t('st.wipeBody')), ok: t('st.wipe'), danger: true}))) return;
-    for (const k of Object.keys(localStorage)) if (k.startsWith('t2:')) localStorage.removeItem(k);
+    eraseAll();
     location.hash = '#/home'; location.reload();
   });
   $('#onb').addEventListener('click', async () => { const m = await import('./onboarding.js'); m.start(); });

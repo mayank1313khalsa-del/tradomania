@@ -69,6 +69,9 @@ jobs:
       - name: House bot, 3D market and Bot Studio history (reruns when a day old)
         continue-on-error: true
         run: python3 scripts/five.py --if-older 72000
+      - name: Company results for the help bot (reruns when a day old)
+        continue-on-error: true
+        run: python3 scripts/results.py --if-older 72000
       - name: Save the paper portfolio, alerts, ledger and health
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}

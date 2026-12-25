@@ -43,6 +43,7 @@ add({
   'fo.h': ['Answers waiting for you', 'आपके लिए तैयार जवाब', 'Aapke liye taiyar jawab'], 'fo.s': ['Picked from what you looked at last and what you have not tried yet.', 'आपने पिछली बार क्या देखा और क्या अभी नहीं आज़माया, उसके हिसाब से।', 'Aapne last time kya dekha aur kya abhi try nahi kiya, us hisaab se.']
 });
 let PN = null, F5 = null, loading = null;
+export const panels = () => PN, houseBot = () => F5;
 export const askReady = () => loading ||= Promise.all([loadHistory('india'), loadHistory('crypto'), loadFive()]).then(([india, crypto, f]) => { PN = {india, crypto}; F5 = f; }).catch(e => { loading = null; throw e; });
 const NIFTY = {sym: 'INDEX', market: 'india', name: 'Nifty 50'}, COLS = ['var(--cy)', 'var(--am)', 'var(--em)', 'var(--text2)'];
 export const cashOf = (v, market) => market === 'crypto' ? Math.round(v).toLocaleString('en-US') + ' USD' : v >= 1e7 ? '₹' + (v / 1e7).toFixed(2).replace(/\.?0+$/, '') + (getLang() === 'hi' ? ' करोड़' : ' crore') : '₹' + Math.round(v).toLocaleString('en-IN');
@@ -51,7 +52,7 @@ const remember = w => { if (w && w.sym !== 'INDEX') store.set('lastAsk', {sym: w
 const yearsBack = (P, y) => Math.max(0, P.dates.length - 1 - Math.round(y * 12));
 
 // ---------------------------------------------------------------- questions offered as buttons: {label, do: intent}
-const Q = {
+export const Q = {
   whatif: (w, y = 10, a) => { const P = PN[w.market], s = span(P, w.sym)[0], yy = Math.min(y, Math.max(1, Math.floor((P.dates.length - 1 - s) / 12))); a ||= w.market === 'crypto' ? 100 : 10000; return {label: t('as.q.whatif', {a: cashOf(a, w.market), n: w.name, y: yy}), icon: 'history', do: {kind: 'whatif', who: w, amount: a, at: yearsBack(P, yy)}}; },
   crash: w => ({label: t('as.q.crash', {n: w.name}), icon: 'trend', do: {kind: 'crash', who: w}}), vs: (w, m) => ({label: t('as.q.vs', {n: w.name, m: m.name}), icon: 'swap', do: {kind: 'compare', who: [w, m], amount: w.market === 'crypto' ? 100 : 10000}}),
   sip: (w, a = w.market === 'crypto' ? 50 : 5000) => ({label: t('as.q.sip', {a: cashOf(a, w.market), n: w.name}), icon: 'cal', do: {kind: 'sip', who: w, amount: a, years: 10}}), about: w => ({label: t('as.q.about', {n: w.name}), icon: 'info', do: {kind: 'about', who: w}}),
@@ -59,8 +60,8 @@ const Q = {
   safe: () => ({label: t('as.q.safe'), icon: 'shield', do: {kind: 'safe'}}), open: () => ({label: t('as.q.open'), icon: 'clock', do: {kind: 'open'}}), bot: () => ({label: t('as.q.bot'), icon: 'ai', do: {kind: 'botinfo'}}), build: () => ({label: t('as.q.build'), icon: 'lab', do: {kind: 'nav', to: 'studio'}}), start: () => ({label: t('as.q.start'), icon: 'flag', do: {kind: 'start'}}),
   term: k => ({label: t('as.q.term', {n: tri(GLOSSARY[k].n).toLowerCase()}), icon: 'book', do: {kind: 'term', term: k}})
 };
-const rowOf = sym => { for (const m of ['india', 'crypto']) { const r = PN?.[m].syms.find(x => x.sym === sym); if (r) return {sym, market: m, name: r.name}; } return null; };
-const rival = w => { const P = PN[w.market], r = P.syms.find(x => x.sym === w.sym), o = P.syms.filter(x => x !== r && x.sector === r?.sector && x.c[Math.max(0, P.dates.length - 121)]).sort((a, b) => (b.tv.at(-1) || 0) - (a.tv.at(-1) || 0))[0]; return o ? {sym: o.sym, market: w.market, name: o.name} : w.market === 'crypto' ? null : NIFTY; };
+export const rowOf = sym => { for (const m of ['india', 'crypto']) { const r = PN?.[m].syms.find(x => x.sym === sym); if (r) return {sym, market: m, name: r.name}; } return null; };
+export const rival = w => { const P = PN[w.market], r = P.syms.find(x => x.sym === w.sym), o = P.syms.filter(x => x !== r && x.sector === r?.sector && x.c[Math.max(0, P.dates.length - 121)]).sort((a, b) => (b.tv.at(-1) || 0) - (a.tv.at(-1) || 0))[0]; return o ? {sym: o.sym, market: w.market, name: o.name} : w.market === 'crypto' ? null : NIFTY; };
 /** What this visitor is likely to want next, best guess first. Uses only what is stored in this browser. */
 export function foresee(n = 6) {
   const s = settings(), out = [], last = store.get('lastAsk', null) || rowOf(store.get('lastSym', '')), asked = store.get('asked', []), done = Object.keys(learnState?.()?.done || {});
@@ -119,12 +120,14 @@ export function answer(a) {
     default: return null;
   }
 }
-const html = (r, a) => `<div class="askans"><h3>${esc(r.h)}</h3>${r.big ? `<div class="big">${esc(r.big)}</div>` : ''}${(r.body || []).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}
+/** An answer as HTML. The help bot leaves out the page links (it does those things itself) and draws a narrow chart. */
+export const answerHtml = (r, {links = true, W} = {}) => `<div class="askans"><h3>${esc(r.h)}</h3>${r.big ? `<div class="big">${esc(r.big)}</div>` : ''}${(r.body || []).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}
   ${r.rows ? `<div class="scrollx"><table class="tbl4"><thead><tr>${r.rows.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${r.rows.rows.map(x => `<tr>${x.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
-  ${r.chart ? lines(r.chart, v => r.plain ? '×' + (v / 100).toFixed(v < 1000 ? 1 : 0) : cashOf(v, r.m), r.h, 230) : ''}${r.note ? `<p class="small faint">${esc(r.note)}</p>` : ''}
-  ${r.act?.length ? `<div class="row" style="margin-top:12px;flex-wrap:wrap">${r.act.map((x, i) => `<a class="btn ${i ? '' : 'primary'} sm" href="${esc(x.href)}" data-close>${esc(x.label)}${icon('right')}</a>`).join('')}</div>` : ''}</div>`;
+  ${r.chart ? lines(r.chart, v => r.plain ? '×' + (v / 100).toFixed(v < 1000 ? 1 : 0) : cashOf(v, r.m), r.h, 230, W) : ''}${r.note ? `<p class="small faint">${esc(r.note)}</p>` : ''}
+  ${links && r.act?.length ? `<div class="row" style="margin-top:12px;flex-wrap:wrap">${r.act.map((x, i) => `<a class="btn ${i ? '' : 'primary'} sm" href="${esc(x.href)}" data-close>${esc(x.label)}${icon('right')}</a>`).join('')}</div>` : ''}</div>`;
 const rows = (qs, cap) => qs.length ? `<p class="small muted" style="margin:14px 0 4px">${esc(cap)}</p>${qs.map((q, i) => `<button type="button" class="askrow" data-q="${i}"><span class="em">${icon(q.icon || 'right')}</span><span>${esc(q.label)}</span>${icon('right')}</button>`).join('')}` : '';
 
+export const bindAnswer = (el, r) => { const box = el.querySelector('[data-lines]'); if (box && r.chart) bindLines(box, r.chart, v => r.plain ? '×' + (v / 100).toFixed(2) : cashOf(v, r.m)); };
 let openNow = null;
 export async function openAsk(start) {
   if (openNow) return;
@@ -138,16 +141,18 @@ export async function openAsk(start) {
   const go = a => {
     if (a.kind === 'nav') { s.close(); location.hash = '#/' + a.to; return; }
     if (a.kind === 'bot') { s.close(); store.set('studioText', a.text); location.hash = '#/studio/new'; return; }
-    const r = answer(a); if (!r) return list(foresee(6), t('as.unknown'));
+    if (a.kind === 'help') { s.close(); import('./helpbot.js').then(m => m.openHelp(a.text)); return; }
+    const r = answer(a); if (!r) return list([toHelp(inp.value.trim()), ...foresee(5)], t('as.unknown'));
     store.set('asked', [...store.get('asked', []).filter(x => x !== JSON.stringify(a)), JSON.stringify(a)].slice(-40));
-    list((r.next || []).slice(0, 4), t('as.next'), html(r, a)); const box = out.querySelector('[data-lines]'); if (box) bindLines(box, r.chart, v => r.plain ? '×' + (v / 100).toFixed(2) : cashOf(v, r.m)); s.el.scrollTop = 0;
+    list((r.next || []).slice(0, 4), t('as.next'), answerHtml(r)); bindAnswer(out, r); s.el.scrollTop = 0;
   };
+  const toHelp = v => ({label: t('hb.fromask') + ': ' + v, icon: 'chat', do: {kind: 'help', text: v}});
   const typing = () => {
     const v = inp.value.trim(); if (!v) return list(foresee(6), t('as.first'));
     const a = read(v, PN, {last: store.get('lastAsk', null)}), found = names(v, PN)[0], c = found ? [found] : complete(v, PN, 3), l = [];
     if (a.kind !== 'unknown' && a.kind !== 'none') l.push({label: v, icon: 'search', do: a});
     for (const w of c.slice(0, 2)) l.push(...[Q.about, Q.whatif, Q.crash, Q.sip].slice(0, c.length > 1 ? 2 : 4).map(f => f(w)));
-    list(l.length ? l.slice(0, 7) : foresee(5), l.length ? t('as.next') : t('as.unknown'));
+    list(l.length ? l.slice(0, 7) : [toHelp(v), ...foresee(4)], l.length ? t('as.next') : t('as.unknown'));
   };
   inp.addEventListener('input', typing);
   s.el.addEventListener('keydown', e => {

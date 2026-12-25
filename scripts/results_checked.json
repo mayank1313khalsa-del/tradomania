@@ -1,0 +1,20 @@
+{
+ "YESBANK": {
+  "2021-03-31": {
+   "nii": 7429,
+   "pbt": -4735,
+   "tax": -1273,
+   "np": -3462,
+   "src": "Yes Bank results release, 30 April 2022",
+   "std": 1
+  },
+  "2022-03-31": {
+   "nii": 6498,
+   "pbt": 1436,
+   "tax": 370,
+   "np": 1066,
+   "src": "Yes Bank results release, 30 April 2022",
+   "std": 1
+  }
+ }
+}

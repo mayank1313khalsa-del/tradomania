@@ -10,6 +10,9 @@ window.TRADOMANIA_CONFIG = {
   supabaseUrl: '',
   supabaseAnonKey: '',
   functionsRegion: '',
+  // Open questions for the help bot, answered by Claude at your cost (docs/4.0/HELP.md). Turn it on only after
+  // the help function is deployed and its key is set. Signed-in visitors only.
+  helpAi: false,
   // Paid plans (docs/4.0/LAUNCH.md). A plan shows a price and a checkout button only when both are filled in,
   // for example {price: 'your price', checkoutUrl: 'https://your-payment-page'}. This is a link, not a lock:
   // the browser cannot enforce payment, so do not charge before the server-side check in LAUNCH.md exists.

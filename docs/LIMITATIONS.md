@@ -108,6 +108,8 @@ shown. It does not mean the trade will work.
   a well-tested learning tool, not as production trading infrastructure.
 - The optional Supabase backend has been tested against an in-memory database and a local stand-in,
   but not against a real Supabase project (that needs the owner's account).
+- The help bot's optional AI answers (`supabase/functions/help`) have never been run on a server. See
+  [HELP.md](4.0/HELP.md).
 
 ## What it costs to run
 

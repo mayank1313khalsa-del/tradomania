@@ -27,7 +27,7 @@ What runs (`scripts/engine.py`, every 5 minutes in NSE hours, hourly otherwise):
 The site (version 4.0, in `site/`) opens at one of three levels, Beginner,
 Intermediate or Elite. It has a 3D market you can fly through and rewind to any
 month since 2012, an ask bar that answers money questions in English, Hindi and
-Hinglish, a Bot Studio that tests a bot described in words, a house bot with its
+Hinglish, a help bot that does the job inside its own chat, a Bot Studio that tests a bot described in words, a house bot with its
 full test record, a tour in which the site shows itself, an Intelligence Centre that shows the
 engine's 15 stages, a Strategy Lab that tests ten strategies after costs, an
 AutoPilot practice book under an independent risk engine, an 11-step market
@@ -39,6 +39,7 @@ never hides losses. Edit
 `scripts/universe.json` to change the list.
 
 - [docs/4.0/BOTS.md](docs/4.0/BOTS.md): the house bot, how it was tested, and why it has no proven edge
+- [docs/4.0/HELP.md](docs/4.0/HELP.md): the help bot, its sources, and the optional AI answers
 - [docs/4.0/SEBI.md](docs/4.0/SEBI.md): the SEBI rules that shape the product
 - [docs/4.0/LAUNCH.md](docs/4.0/LAUNCH.md): domain, hosting, many users and payment
 - [docs/3.0/RELEASE.md](docs/3.0/RELEASE.md): the 3.0 release report: status of each part, the A to G comparison, rollback

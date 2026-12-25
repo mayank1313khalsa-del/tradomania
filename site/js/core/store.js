@@ -26,6 +26,9 @@ export const DEFAULT_SETTINGS = {
   onboarded: false, lang: 'en', theme: 'dark', mode: 'beginner', motion: 'full', explain: false, name: '',
   markets: 'both', experience: 'beginner', goal: 'learn', homeMarket: 'india', tour: false, analysisPace: 'paced', simN: 20000, seed: 19
 };
+/** Everything this browser holds for the site, as the backup file Settings can import again. */
+export const backup = () => { const out = {app: 'tradomania', v: 2, at: new Date().toISOString(), data: {}}; for (const k of Object.keys(localStorage)) if (k.startsWith(P)) out.data[k] = localStorage.getItem(k); return out; };
+export const eraseAll = () => { for (const k of Object.keys(localStorage)) if (k.startsWith(P)) localStorage.removeItem(k); };
 export const LEVELS = ['beginner', 'intermediate', 'elite'];
 export function settings() {
   const s = {...DEFAULT_SETTINGS, ...store.get('settings', {})};

@@ -14,6 +14,8 @@ export function t(key, p) {
   return s;
 }
 export const has = key => key in S;
+/** Every string whose key starts this way, as [key, [en, hi, hl]]. For the tests. */
+export const strings = prefix => Object.entries(S).filter(([k]) => k.startsWith(prefix));
 export function getLang() { return lang; }
 export function setLang(l) {
   lang = L[l] != null ? l : 'en';
@@ -63,6 +65,8 @@ add({
   'more.discover': ['Search every stock and coin', 'हर शेयर और कॉइन खोजें', 'Har stock aur coin search karo'], 'more.intelligence': ['The engine, stage by stage', 'इंजन, चरण दर चरण', 'Engine, stage by stage'], 'more.trade': ['Practise with virtual money', 'वर्चुअल पैसे से अभ्यास', 'Virtual paise se practice'],
   'more.above': ['From higher levels', 'ऊँचे स्तरों से', 'Upar ke levels se'],
   'mode.label': ['Experience mode', 'अनुभव मोड', 'Experience mode'],
+  'nav.help': ['Help', 'मदद', 'Help'], 'more.help': ['Ask the help bot. It does it in the chat', 'हेल्प बॉट से पूछें। वह चैट में ही कर देता है', 'Help bot se poocho. Wo chat mein hi kar deta hai'],
+  'hb.open': ['Open the help bot', 'हेल्प बॉट खोलें', 'Help bot kholo'], 'hb.fromask': ['Ask the help bot', 'हेल्प बॉट से पूछें', 'Help bot se poocho'],
   'explain.btn': ['Explain simply', 'आसान भाषा में समझाएँ', 'Simple mein samjhao'],
   'explain.on': ['Simple explanations are on', 'आसान व्याख्या चालू है', 'Simple explanations on hain'],
   'explain.off': ['Simple explanations are off', 'आसान व्याख्या बंद है', 'Simple explanations off hain'],
