@@ -1,10 +1,10 @@
 name: Live market page
 
-# Runs engine 3.0 (scripts/engine.py) and publishes the page to GitHub Pages.
+# Runs the engine (scripts/engine.py) and publishes site 4.0 to GitHub Pages.
 # The paper portfolio, alerts, forecast ledger and run health are kept between runs on the "state"
 # branch. Completed sessions and a daily copy of the ledger go to the "archive" branch, which is
 # never force-pushed. The Strategy Lab (scripts/research.py) reruns when its result is a day old.
-# Rollback to 2.0: run scripts/engine_v2.py instead of scripts/engine.py (docs/3.0/ROLLBACK.md).
+# Undoing a release: docs/4.0/LAUNCH.md, section 5.
 # GitHub runs scheduled jobs at most every 5 minutes, and can start them a few minutes late.
 on:
   schedule:
@@ -63,6 +63,8 @@ jobs:
           echo "TM_ARCHIVE=$A" >> "$GITHUB_ENV"
       - name: Education cut (Indian prices at least 30 days old; must pass before anything is published)
         run: python3 scripts/education.py site/data
+      - name: Start from the last good copies, so one failed download does not empty the pages below
+        run: for f in five history-india history-crypto results; do if [ -f "state/$f.json" ]; then cp "state/$f.json" site/data/; fi; done
       - name: Strategy Lab (reruns when a day old)
         continue-on-error: true
         run: python3 scripts/research.py --if-older 72000

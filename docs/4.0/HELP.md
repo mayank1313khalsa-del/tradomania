@@ -13,8 +13,9 @@ inside the chat: it does not send visitors to other pages. English, Hindi and Hi
 | Sums | Trade charges and break-even, tax, position size, average price, recovery, growth |
 | Practice trades | A ticket with charges and stop, then the order, the account, selling and reset. Virtual money only, crypto and demo shares only |
 | Live crypto prices, news, the 3D market, lessons with their quiz, testing a bot rule in words | The thing itself, in the chat |
+| Shares of one industry, or below a price | A table with the last price shown here and growth over one and five years |
 | Settings, a copy of your data, wiping it, "it is not working" | Done in the chat. The site check says which part failed |
-| Rules and how-to questions | One of 52 written answers, with the date they were checked |
+| Rules and how-to questions | One of 79 written answers, with the date they were checked |
 
 It will not say what to buy or sell. Only SEBI-registered advisers and analysts may do that.
 
@@ -82,6 +83,12 @@ shown in the chat is `CHECKED` in `site/js/content/helpkb.js`.
 | SCORES: 21 days, within one year; SEBI helplines | investor.sebi.gov.in |
 | Circuit limits of 10%, 15% and 20% | nseindia.com, nism.ac.in |
 | Share tax 20% short term, 12.5% long term above ₹1.25 lakh; crypto 30% plus cess, 1% TDS | Income-tax rules as reported in 2026. The TDS threshold was not confirmed |
+| Losses: long-term only against long-term gains, up to eight years | incometax.gov.in, "Set off/carry forward of losses" |
+| A crypto loss cannot be set against anything | RSM India's summary of the Income-tax Act 2025 |
+| NRIs: delivery only, F&O through an NRO account | support.zerodha.com, support.fyers.in. No RBI or SEBI text was found, and one site disagrees |
+| Under 18: run by a guardian, no intraday or F&O | icicidirect.com, kotakneo.com |
+| GIFT Nifty trades 23.5 hours a day since 2 November 2026 | newsonair.gov.in, angelone.in |
 
 General knowledge that was not looked up again: pre-open session 9:00 to 9:15, T+1 settlement, cybercrime line 1930,
-Tele-MANAS 14416, FIU-IND registration of exchanges, and the April 2024 Bitcoin halving.
+Tele-MANAS 14416, FIU-IND registration of exchanges, the April 2024 Bitcoin halving, the 2008 fall in the Nifty,
+PPF limits, muhurat trading, and how shares move between CDSL and NSDL accounts.

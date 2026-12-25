@@ -1,7 +1,7 @@
 // Pieces several pages share: symbol badges, live prices, quote labels, the symbol picker.
 import {D, DEMO, quote, onQuote, findSym, feed, education} from '../core/data.js';
 import {t, add, tri} from '../core/i18n.js';
-import {esc, money, pct, cls, initials, ago, dp, num} from '../core/util.js';
+import {esc, money, pct, cls, initials, ago, dp, num, todayUrl} from '../core/util.js';
 import {sheet, sheetHead, $} from './dom.js';
 import {icon} from './icons.js';
 import {sparkSVG} from './charts.js';
@@ -13,6 +13,7 @@ add({
   'q.fictional': ['Fictional demo price', 'काल्पनिक डेमो भाव', 'Fictional demo price'],
   'q.none': ['No price available', 'कोई भाव उपलब्ध नहीं', 'Koi price available nahi'],
   'q.snapshot': ['From the last engine run · {age} (USD, not tradable here)', 'पिछले इंजन रन से · {age} (USD, यहाँ ट्रेड नहीं)', 'Last engine run se · {age} (USD, yahan trade nahi)'],
+  'px.today': ['See today\'s price on {w}', 'आज का भाव {w} पर देखें', 'Aaj ka price {w} pe dekho'],
   'pick.title': ['Choose a stock or coin', 'शेयर या कॉइन चुनें', 'Stock ya coin chuno'],
   'pick.ph': ['Search by name or symbol', 'नाम या सिंबल से खोजें', 'Naam ya symbol se search karo'],
   'pick.none': ['Nothing matches “{q}”.', '“{q}” से कुछ नहीं मिला।', '“{q}” se kuch nahi mila.'],
@@ -25,6 +26,18 @@ export const fmtPx = (v, market) => money(v, CUR_OF[market] || 'INR', {d: dp(v)}
 /** A row's price: an index is a level in points, not an amount of money. */
 export const fmtLevel = (v, row) => row?.kind === 'index' ? num(v, 2) : fmtPx(v, marketOf(row));
 export const fmtMoney = (v, market, opts) => money(v, CUR_OF[market] || 'INR', opts);
+/** Today's price of an Indian share, on another site: this one may only show prices at least 30 days old. Null for anything else. */
+export function todayPrice(sym, market) {
+  const ix = ['^NSEI', 'INDEX'].includes(sym), row = findSym(sym);
+  if (!ix && (row ? row.kind !== 'stock' || marketOf(row) !== 'india' : market !== 'india')) return null;
+  const nse = window.TRADOMANIA_CONFIG?.todayPrice === 'nse';
+  return {label: t('px.today', {w: nse ? 'NSE' : 'Google Finance'}), href: todayUrl(sym, {ix, nse})};
+}
+/** The same as a button, or with {row: true} as a small arrow for a list row. '' when there is nothing to open. */
+export function todayLink(sym, {row = false, name = '', cls = 'btn', market} = {}) {
+  const x = todayPrice(sym, market); if (!x) return '';
+  return `<a class="${row ? 'iconbtn rowout' : cls}" href="${esc(x.href)}" target="_blank" rel="noopener noreferrer"${row ? ` title="${esc(x.label)}" aria-label="${esc(name + ': ' + x.label)}"` : ''}>${row ? '' : esc(x.label)}${icon('out')}</a>`;
+}
 export function symBadge(row) {
   const k = row?.kind === 'crypto' ? 'c' : row?.kind === 'demo' ? 'd' : 's';
   const txt = row?.kind === 'demo' ? row.sym.replace('DEMO-', '').slice(0, 3) : initials(row?.sym || '?');
@@ -75,11 +88,11 @@ export function symRow(row, {right = 'price', spark = true, btn = true} = {}) {
     ${symBadge(row)}
     <div class="grow"><div class="ellipsis" style="font-weight:600">${esc(row.name || row.sym)}</div><div class="small faint ellipsis">${esc(row.sym)} · ${esc(row.kind === 'demo' ? t('kind.demo') : row.sector || t('kind.' + row.kind))}${m === 'india' && education() && row.day ? ' · ' + esc(quoteLabel(row.sym).text) : ''}</div></div>
     ${spark && row.spark ? `<div class="adv-only" style="width:96px">${sparkSVG(row.spark.filter((_, i) => i % 2 === 0), (chg ?? 0) >= 0)}</div>` : ''}
-    <div class="right"><div class="num" style="font-weight:650" data-px="${esc(row.sym)}">${p ? fmtLevel(p, row) : '–'}</div><div class="small num ${cls(chg)}" data-chg="${esc(row.sym)}">${chg != null ? pct(chg) : ''}</div></div>
+    <div class="right"><div class="num" style="font-weight:650" data-px="${esc(row.sym)}">${p ? fmtLevel(p, row) : '–'}</div><div class="small num ${cls(chg)}" data-chg="${esc(row.sym)}">${chg != null ? pct(chg) : ''}</div></div>${btn && education() ? todayLink(row.sym, {row: true, name: row.name || row.sym}) : ''}
   </li>`;
 }
 export function onRowClick(root, fn) {
-  root.addEventListener('click', e => { const li = e.target.closest('li[data-sym]'); if (li) fn(li.dataset.sym, e); });
+  root.addEventListener('click', e => { const li = e.target.closest('li[data-sym]'); if (li && !e.target.closest('a')) fn(li.dataset.sym, e); });
   root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li[data-sym]')) { e.preventDefault(); fn(e.target.dataset.sym, e); } });
 }
 

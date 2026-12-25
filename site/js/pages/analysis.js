@@ -9,7 +9,7 @@ import {esc, num, pct, money, round, hm, ago, download, cls, dp, clamp, fmtR, qt
 import {icon} from '../ui/icons.js';
 import {seg, onSeg, info, empty, skel, countUp, toast, rangeFill, animateNumbers} from '../ui/dom.js';
 import {Candles, Fan, Histo} from '../ui/charts.js';
-import {symRow, onRowClick, bindLive, fmtPx, fmtMoney, quoteLabel, quoteDot, marketOf, symBadge, CUR_OF} from '../ui/common.js';
+import {symRow, onRowClick, bindLive, fmtPx, fmtMoney, quoteLabel, quoteDot, marketOf, symBadge, CUR_OF, todayLink} from '../ui/common.js';
 import {account, rulesFor, todayFor, tradable} from '../core/paperctl.js';
 import {sizePosition, riskChecks, roundTripCosts, fillCosts} from '../core/fin.js';
 import {STEPS} from '../core/analysis.js';
@@ -258,7 +258,7 @@ function runView(v, sym) {
   v.innerHTML = `<a class="linkbtn" href="#/analysis">${icon('left')}${esc(t('an.back'))}</a>
   <div class="pagehead" style="margin-top:8px"><div class="row" style="gap:14px">${symBadge(row)}<div><h1 style="font-size:clamp(24px,5vw,32px)">${esc(row.name)}</h1><div class="small muted">${esc(sym)} · ${esc(row.sector || '')}</div></div></div>
     <div class="right"><div class="mid" data-px="${esc(sym)}">${quote(sym) ? fmtPx(quote(sym).price, market) : '–'}</div><div class="small faint" data-qlabel="${esc(sym)}">${quoteDot(lastQ.kind)}${esc(lastQ.text)}</div></div></div>
-  ${past ? `<div class="banner warn">${icon('history')}<div>${esc(t('edu.look', {d: pastDay}))}</div></div>` : ''}
+  ${past ? `<div class="banner warn">${icon('history')}<div>${esc(t('edu.look', {d: pastDay}))}<div style="margin-top:8px">${todayLink(sym, {cls: 'btn sm'})}</div></div></div>` : ''}
   <div class="pipehead"><span class="runbadge" id="rb" aria-live="polite"></span><span class="grow"></span>${seg('pace2', [['paced', t('an.guided')], ['full', t('an.full')]], paced ? 'paced' : 'full')}<button class="btn sm ghost" id="again">${icon('refresh')}${esc(t('an.again'))}</button></div>
   <div class="cols"><div><ol class="pipeline" id="pipe">${STEPS.map((k, i) => `<li id="st-${k}" data-k="${k}"><span class="wire"></span><div class="node">${icon(STEP_ICON[k])}</div>
       <div class="stepcard"><button type="button" aria-expanded="false" aria-controls="ev-${k}"><div class="grow"><div class="st">${i + 1}. ${esc(t('s.' + k))} <span class="tag" data-tag>${esc(t('an.pending'))}</span><span class="small faint" data-ms></span></div>

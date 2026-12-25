@@ -66,3 +66,5 @@ export function download(name, text, type = 'text/csv') {
 }
 export const symFile = s => s.replace(/&/g, '_');
 export const initials = s => String(s || '?').replace(/[^A-Z0-9]/gi, '').slice(0, 4).toUpperCase();
+/** Where to see an Indian share's price today, on another site. `ix`: the Nifty 50. NSE only once it has agreed in writing (docs/4.0/LAUNCH.md). */
+export const todayUrl = (sym, {ix = false, nse = false} = {}) => nse ? 'https://www.nseindia.in/' + (ix ? 'market-data/live-market-indices' : 'get-quotes/equity?symbol=' + encodeURIComponent(sym)) : 'https://www.google.com/finance/quote/' + (ix ? 'NIFTY_50:INDEXNSE' : encodeURIComponent(sym) + ':NSE');

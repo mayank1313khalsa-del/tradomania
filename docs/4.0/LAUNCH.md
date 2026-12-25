@@ -14,6 +14,10 @@ Steps marked **owner** need your identity, money or signature, so only you can d
   Check Binance's terms for the crypto prices too. The help bot's company results and downloads come from Yahoo as
   well, so they need a licensed source too: [HELP.md](HELP.md).
 
+- "See today's price" opens Google Finance. [NSE's hyperlinking policy](https://www.nseindia.in/static/hyperlinking-policy)
+  asks for its written permission before another site links to it. Write to nsewebmaster@nse.co.in with the pages the link
+  is on and its exact words. Once NSE agrees, set `todayPrice: 'nse'` in `site/config.js`.
+
 ## 2. Domain and hosting
 
 1. **Owner:** buy the domain from any registrar.
@@ -53,5 +57,20 @@ Before charging, in this order:
 
 ## 5. Release and rollback
 
-Releasing means fast-forwarding `main` to `tradomania-4.0` and pushing. To undo it, follow
-[DEPLOY.md](../DEPLOY.md) with a backup branch made from `main` just before the release.
+4.0 was released on 25 December 2026 by fast-forwarding `main` to `tradomania-4.0`. The push runs the publish
+workflow, which rebuilds all data and replaces the site.
+
+| Kept from just before the release | Branch |
+|---|---|
+| The 3.0 code | `backup/pre-4.0-2026-12-25` |
+| The 3.0 engine's saved books, ledger and health | `backup/state-2026-12-25` |
+
+**To undo it:** make `main`'s files match `backup/pre-4.0-2026-12-25` in one new commit, then push. The saved books work
+with both versions, so restore `backup/state-2026-12-25` only if they are damaged. Read [SEBI.md](SEBI.md) first: 4.0 is
+what keeps Indian prices at least 30 days old, so an older version should not stay up. Fixing 4.0 forward is better.
+
+```sh
+git checkout main && git pull
+git rm -rq . && git checkout origin/backup/pre-4.0-2026-12-25 -- .
+git commit -m "Roll back to 3.0" && git push
+```

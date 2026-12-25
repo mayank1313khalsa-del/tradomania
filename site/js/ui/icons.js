@@ -36,6 +36,7 @@ const P = {
   flag: '<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>', cloud: '<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/>', wifi: '<path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><path d="M12 19v.01"/>',
   engine: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   dl: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
+  out: '<path d="M14 5h5v5M19 5l-8.5 8.5"/><path d="M18 14v5H5V6h5"/>',
   chat: '<path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>', send: '<path d="M4 12 20 4l-5 16-4-6.5z"/><path d="M11 13.5 20 4"/>', grow: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', shrink: '<path d="M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6"/>',
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2.5"/>',
   pilot: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M12 3v6.6M4.3 16.4l5.6-3.2M19.7 16.4l-5.6-3.2"/>',
