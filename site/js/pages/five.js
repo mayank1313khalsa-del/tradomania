@@ -5,15 +5,21 @@ import {esc, pct} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {seg, onSeg, empty, skel} from '../ui/dom.js';
 import {dmy} from '../ui/stage.js';
+import {lines, bindLines} from '../ui/lines.js';
 import {loadFive} from '../core/five.js';
 
 add({
-  'fv.sub': ['A slow, rules-only bot. Once a month it ranks every name by past strength and keeps five. No feelings, no tips.', 'धीमा, सिर्फ़ नियमों पर चलने वाला बॉट। महीने में एक बार पिछली मज़बूती से रैंक करता है और पाँच रखता है। न भावना, न टिप।', 'Slow, sirf rules pe chalne wala bot. Mahine mein ek baar pichhli strength se rank karta hai aur paanch rakhta hai. Na feelings, na tips.'],
+  'fv.sub': ['A slow bot that rewrites its own rules once a year, using only what had already happened. These are the five names it holds most of.', 'धीमा बॉट, जो साल में एक बार अपने नियम ख़ुद बदलता है, सिर्फ़ बीते हुए आँकड़ों से। ये वे पाँच नाम हैं जो इसके पास सबसे ज़्यादा हैं।', 'Slow bot jo saal mein ek baar apne rules khud badalta hai, sirf beete hue data se. Ye wo paanch naam hain jo iske paas sabse zyada hain.'],
+  'fv.cash': ['The bot had {n}% of the money in the market on that day and kept the rest in cash.', 'उस दिन बॉट का {n}% पैसा बाज़ार में था, बाकी नक़द।', 'Us din bot ka {n}% paisa market mein tha, baaki cash.'],
+  'fv.w': ['{n}% of the money', '{n}% पैसा', '{n}% paisa'],
+  'fv.now': ['What its {k} chosen rules agree on this year', 'इस साल इसके {k} चुने नियम किन बातों पर सहमत हैं', 'Is saal iske {k} chune rules kin baaton pe agree karte hain'],
+  'fv.r.twelve': ['Rank by 12-month strength', '12 महीने की मज़बूती से रैंक', '12 mahine ki strength se rank'], 'fv.r.six': ['Also count 6-month strength', '6 महीने की मज़बूती भी गिनें', '6 mahine ki strength bhi gino'], 'fv.r.calm_vote': ['Prefer calm names', 'शांत नाम पसंद', 'Shaant naam pasand'], 'fv.r.ten': ['Hold ten names, not five', 'पाँच नहीं, दस नाम', 'Paanch nahi, das naam'], 'fv.r.trend': ['Only names above their 10-month average', 'सिर्फ़ 10 महीने के औसत से ऊपर वाले', 'Sirf 10 mahine ke average se upar wale'], 'fv.r.regime': ['Move to cash when the index is falling', 'इंडेक्स गिर रहा हो तो नक़द में', 'Index gir raha ho to cash mein'], 'fv.r.calm_size': ['Put more in calmer names', 'शांत नामों में ज़्यादा पैसा', 'Shaant naamon mein zyada paisa'], 'fv.r.keep': ['Hold a name while it stays near the top', 'ऊपर के पास रहे तब तक रखें', 'Top ke paas rahe tab tak rakho'],
+  'fv.make': ['Think you can do better? Build your own bot', 'आप इससे अच्छा कर सकते हैं? अपना बॉट बनाएँ', 'Aap better kar sakte ho? Apna bot banao'],
   'fv.asof': ['The list as it stood on {d}. Not a list of things to buy.', '{d} की सूची। ख़रीदने की सूची नहीं।', '{d} ki list. Kharidne ki list nahi.'],
   'fv.lag': ['Indian names appear at least 30 days late, because SEBI does not let unregistered educational sites use newer prices this way.', 'भारतीय नाम कम से कम 30 दिन देरी से आते हैं, क्योंकि SEBI बिना पंजीकरण वाली शैक्षणिक साइटों को नए भाव ऐसे इस्तेमाल नहीं करने देता।', 'Indian naam kam se kam 30 din late aate hain, kyunki SEBI bina registration wali educational sites ko naye prices aise use nahi karne deta.'],
   'fv.none': ['No coin passed the bot\'s own trend check on {d}, so the list is empty. Staying out is one of its rules.', '{d} को कोई कॉइन बॉट की ट्रेंड जाँच में पास नहीं हुआ, इसलिए सूची खाली है। बाहर रहना भी इसका नियम है।', '{d} ko koi coin bot ke trend check mein pass nahi hua, isliye list khaali hai. Bahar rehna bhi iska rule hai.'],
-  'fv.v.mom12': ['12-month strength', '12 महीने की मज़बूती', '12 mahine ki strength'], 'fv.v.mom6': ['6-month strength', '6 महीने की मज़बूती', '6 mahine ki strength'],
-  'fv.v.calm': ['Calmness', 'शांत चाल', 'Shaant chaal'], 'fv.v.near_high': ['Near its high', 'हाई के पास', 'High ke paas'],
+  'fv.v.m12': ['12-month strength', '12 महीने की मज़बूती', '12 mahine ki strength'], 'fv.v.m6': ['6-month strength', '6 महीने की मज़बूती', '6 mahine ki strength'],
+  'fv.v.calm': ['Calmness', 'शांत चाल', 'Shaant chaal'],
   'fv.beats': ['ahead of {n}% of names', '{n}% नामों से आगे', '{n}% naamon se aage'],
   'fv.q': ['Does it make money?', 'क्या यह पैसा बनाता है?', 'Kya ye paisa banata hai?'],
   'fv.a.no': ['Not proven.', 'साबित नहीं हुआ।', 'Prove nahi hua.'], 'fv.a.yes': ['It passed this test. That is still not a promise.', 'इस जाँच में पास हुआ। फिर भी यह वादा नहीं है।', 'Is test mein pass hua. Phir bhi ye promise nahi hai.'],
@@ -28,37 +34,17 @@ add({
   'fv.variant': ['Five versions competed on earlier years only', 'पाँच संस्करणों ने सिर्फ़ पुराने सालों पर मुक़ाबला किया', 'Paanch versions ne sirf purane saalon pe compete kiya']
 });
 const HOW = [
-  ['ai', ['It ranks', 'रैंक करता है', 'Rank karta hai'], ['On the last trading day of each month it compares every name\'s 12-month and 6-month move, skipping the latest month.', 'हर महीने के आख़िरी कारोबारी दिन हर नाम की 12 और 6 महीने की चाल की तुलना, सबसे ताज़ा महीना छोड़कर।', 'Har mahine ke last trading day pe har naam ki 12 aur 6 mahine ki move compare karta hai, latest mahina chhodkar.']],
-  ['shield', ['It can say no', 'मना कर सकता है', 'Mana kar sakta hai'], ['A name that fell over the past year is refused, even if a place stays empty.', 'पिछले साल गिरा नाम नहीं लिया जाता, चाहे जगह खाली रहे।', 'Pichhle saal gira naam nahi liya jaata, chahe jagah khaali rahe.']],
-  ['scale', ['It splits evenly', 'बराबर बाँटता है', 'Barabar baantta hai'], ['Up to five names, a fifth of the money each, checked again a month later.', 'अधिकतम पाँच नाम, हर एक में पाँचवाँ हिस्सा, एक महीने बाद फिर जाँच।', 'Max paanch naam, har ek mein paanchva hissa, ek mahine baad phir check.']]
+  ['history', ['It learns once a year', 'साल में एक बार सीखता है', 'Saal mein ek baar seekhta hai'], ['Every December it tries 192 simple rules on all the earlier years and keeps the best tenth. It never sees the year it is about to be tested on.', 'हर दिसंबर यह पिछले सारे सालों पर 192 आसान नियम आज़माता है और सबसे अच्छे दसवें हिस्से को रखता है। जिस साल पर जाँच होनी है, उसे कभी नहीं देखता।', 'Har December ye pichhle saare saalon pe 192 simple rules try karta hai aur best ka daswan hissa rakhta hai. Jis saal pe test hona hai use kabhi nahi dekhta.']],
+  ['ai', ['It votes', 'वोट करता है', 'Vote karta hai'], ['Each month the kept rules rank every name, and the bot holds the average of what they pick.', 'हर महीने चुने हुए नियम हर नाम को रैंक करते हैं, और बॉट उनकी पसंद का औसत रखता है।', 'Har mahine chune hue rules har naam ko rank karte hain, aur bot unki pasand ka average rakhta hai.']],
+  ['shield', ['It can step aside', 'किनारे हट सकता है', 'Side ho sakta hai'], ['When the index is falling, most of its rules move to cash. That cuts some crashes and also misses some recoveries.', 'जब इंडेक्स गिर रहा हो, इसके ज़्यादातर नियम नक़द में चले जाते हैं। इससे कुछ गिरावटें कम होती हैं और कुछ वापसियाँ छूटती हैं।', 'Jab index gir raha ho, iske zyadatar rules cash mein chale jaate hain. Isse kuch crash kam hote hain aur kuch recovery miss hoti hai.']]
 ];
 const COL = {bot: 'var(--cy)', equal: 'var(--am)', index: 'var(--text3)'};
-const mon = m => new Date(m + '-15T12:00:00Z').toLocaleDateString('en-IN', {month: 'short', year: 'numeric', timeZone: 'UTC'});
+const mon = m => new Date(m.slice(0, 7) + '-15T12:00:00Z').toLocaleDateString('en-IN', {month: 'short', year: 'numeric', timeZone: 'UTC'});
 const cap = m => m.market === 'india' ? '₹1,00,000' : '1,000 USD';
 const cash = (v, m) => m.market === 'india' ? '₹' + Math.round(v).toLocaleString('en-IN') : Math.round(v).toLocaleString('en-US') + ' USD';
 
-function chart(m) {
-  const keys = ['equal', 'index', 'bot'], W = 720, H = 300, L = 8, R = 76, T = 10, B = 26, n = m.curves.bot.length;
-  const all = keys.flatMap(k => m.curves[k].map(p => p[1])), base = m.curves.bot[0][1];
-  const lo = Math.floor(Math.log2(Math.min(...all) / base)), hi = Math.ceil(Math.log2(Math.max(...all) / base));
-  const X = i => L + i / (n - 1) * (W - L - R), Y = v => T + (hi - Math.log2(v / base)) / (hi - lo) * (H - T - B);
-  const grid = Array.from({length: hi - lo + 1}, (_, i) => lo + i).map(p => `<line x1="${L}" x2="${W - R}" y1="${Y(base * 2 ** p)}" y2="${Y(base * 2 ** p)}" stroke="var(--line)"/><text x="${W - R + 6}" y="${Y(base * 2 ** p) + 4}">${esc(cash(base * 2 ** p, m))}</text>`).join('');
-  const years = m.curves.bot.map((p, i) => [p[0], i]).filter(([d], i, a) => i && d.slice(0, 4) !== a[i - 1][0].slice(0, 4)).filter((_, i) => i % 2 === 0);
-  return `<div class="lines" id="fvchart"><div class="lkey">${['bot', 'equal', 'index'].map(k => `<span><i style="background:${COL[k]}"></i>${esc(k === 'index' ? idx(m) : t('fv.' + k))}</span>`).join('')}</div>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('fv.chart', {c: cap(m)}))}">${grid}${years.map(([d, i]) => `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${d.slice(0, 4)}</text>`).join('')}
-    ${keys.map(k => `<path class="ln" style="stroke:${COL[k]}" d="${m.curves[k].map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('')}"/>`).join('')}<line class="cross" y1="${T}" y2="${H - B}" stroke="var(--text3)" hidden/></svg><div class="ltip" hidden></div></div>`;
-}
 const idx = m => m.market === 'india' ? 'Nifty 50' : 'Bitcoin';
-function hover(root, m) {
-  const box = root.querySelector('#fvchart'), svg = box.querySelector('svg'), tip = box.querySelector('.ltip'), cross = box.querySelector('.cross'), n = m.curves.bot.length;
-  svg.addEventListener('pointermove', e => {
-    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 720, i = Math.max(0, Math.min(n - 1, Math.round((x - 8) / 636 * (n - 1)))), px = 8 + i / (n - 1) * 636;
-    cross.removeAttribute('hidden'); cross.setAttribute('x1', px); cross.setAttribute('x2', px);
-    tip.hidden = false; tip.innerHTML = `<b>${esc(dmy(m.curves.bot[i][0]))}</b>${['bot', 'equal', 'index'].map(k => `<div>${esc(k === 'index' ? idx(m) : t('fv.' + k))}: ${esc(cash(m.curves[k][i][1], m))}</div>`).join('')}`;
-    const left = px / 720 * r.width; tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, left > r.width / 2 ? left - tip.offsetWidth - 10 : left + 10)) + 'px'; tip.style.top = '40px';
-  });
-  svg.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('hidden', ''); });
-}
+const series = m => ['index', 'equal', 'bot'].map(k => ({name: k === 'index' ? idx(m) : t('fv.' + k), col: COL[k], pts: m.curves[k]}));
 export function render(v) {
   let market = settings().homeMarket === 'crypto' ? 'crypto' : 'india', dead = false;
   v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('nav.five'))}</h1><p>${esc(t('fv.sub'))}</p></div>${seg('mk', [['india', esc(t('market.india'))], ['crypto', esc(t('market.crypto'))]], market)}</div><div id="fv">${skel(300)}</div>`;
@@ -66,21 +52,22 @@ export function render(v) {
     if (dead) return;
     const m = d.markets[market], T = m.test, S = T.stats, p = x => pct(x * 100, 1), bad = S.bot.cagr < S.equal.cagr;
     v.querySelector('#fv').innerHTML = `
-      <p class="muted" style="margin-bottom:12px">${icon('clock')} ${esc(m.five.length ? t('fv.asof', {d: dmy(m.asof)}) : t('fv.none', {d: dmy(m.asof)}))} ${m.lag_days ? esc(t('fv.lag')) : ''}</p>
-      <div class="fives" id="fivelist">${m.five.map((x, i) => `<div class="card fivecard" style="--i:${i}"><div class="rk">${i + 1}</div><h3 style="margin-top:10px">${esc(x.name)}</h3><div class="small muted">${esc(x.sector)}</div>
-        ${Object.entries(x.votes).map(([k, val]) => `<div class="vote"><span>${esc(t('fv.v.' + k))}</span><span class="num">${x[k] != null && k.startsWith('mom') ? pct(x[k] * 100, 0) : ''}</span><u style="--v:${val}" role="img" aria-label="${esc(t('fv.beats', {n: Math.round(val * 100)}))}"></u><span class="faint" style="grid-column:1/-1">${esc(t('fv.beats', {n: Math.round(val * 100)}))}</span></div>`).join('')}</div>`).join('')}</div>
+      <p class="muted" style="margin-bottom:12px">${icon('clock')} ${esc(m.five.length ? t('fv.asof', {d: dmy(m.asof)}) : t('fv.none', {d: dmy(m.asof)}))} ${m.lag_days ? esc(t('fv.lag')) : ''} ${esc(t('fv.cash', {n: Math.round(m.invested * 100)}))}</p>
+      <div class="fives" id="fivelist">${m.five.map((x, i) => `<div class="card fivecard" style="--i:${i}"><div class="rk">${i + 1}</div><h3 style="margin-top:10px">${esc(x.name)}</h3><div class="small muted">${esc(x.sector)} <span class="sep" aria-hidden="true"></span> ${esc(t('fv.w', {n: (x.weight * 100).toFixed(1)}))}</div>
+        ${Object.entries(x.votes).map(([k, val]) => `<div class="vote"><span>${esc(t('fv.v.' + k))}</span><span class="num">${x[k] != null && k !== 'calm' ? pct(x[k] * 100, 0) : ''}</span><u style="--v:${val}" role="img" aria-label="${esc(t('fv.beats', {n: Math.round(val * 100)}))}"></u><span class="faint" style="grid-column:1/-1">${esc(t('fv.beats', {n: Math.round(val * 100)}))}</span></div>`).join('')}</div>`).join('')}</div>
       <section class="section card" id="fvproof"><h2>${esc(t('fv.q'))}</h2><p style="font:650 clamp(24px,4vw,34px)/1.1 var(--display);margin:8px 0 10px" class="${m.edge ? '' : 'warn'}">${esc(t(m.edge ? 'fv.a.yes' : 'fv.a.no'))}</p>
         <p class="muted" style="max-width:70ch">${esc(t(bad ? 'fv.a.bad' : 'fv.a.in', {f: mon(T.from), l: mon(T.to), b: p(S.bot.cagr), e: p(S.equal.cagr), x: p(S.index.cagr), i: idx(m)}))}</p>
         <p class="small faint" style="max-width:70ch">${esc(t('fv.bias'))}</p>
-        <h3 style="margin:20px 0 8px">${esc(t('fv.chart', {c: cap(m)}))}</h3>${chart(m)}<p class="small faint">${esc(t('fv.log'))}</p>
+        <h3 style="margin:20px 0 8px">${esc(t('fv.chart', {c: cap(m)}))}</h3>${lines(series(m), x => cash(x, m), t('fv.chart', {c: cap(m)}))}<p class="small faint">${esc(t('fv.log'))}</p>
         <div class="scrollx"><table class="tbl4"><thead><tr><th></th><th>${esc(t('fv.t.cagr'))}</th><th>${esc(t('fv.t.dd'))}</th><th>${esc(t('fv.t.win'))}</th><th class="adv-only">${esc(t('fv.t.sh'))}</th></tr></thead><tbody>${['bot', 'equal', 'index'].map(k => `<tr><td>${esc(k === 'index' ? idx(m) : t('fv.' + k))}</td><td>${p(S[k].cagr)}</td><td>${p(-S[k].max_dd)}</td><td>${pct(S[k].win_months * 100, 0, false)}</td><td class="adv-only">${S[k].sharpe0.toFixed(2)}</td></tr>`).join('')}</tbody></table></div></section>
       <section class="section"><h2>${esc(t('fv.how'))}</h2><div class="steps3">${HOW.map(([ic, a, b]) => `<div class="card">${icon(ic)}<h3 style="margin:10px 0 4px">${esc(tri(a))}</h3><p class="muted small">${esc(tri(b))}</p></div>`).join('')}</div></section>
+      <section class="section card"><h2>${esc(t('fv.now', {k: m.kept}))}</h2><div class="agree">${Object.entries(m.rules_now).sort((a, b) => b[1] - a[1]).map(([k, x]) => `<div><span>${esc(t('fv.r.' + k))}</span><u style="--v:${x}"></u><b class="num">${Math.round(x * 100)}%</b></div>`).join('')}</div>
+        <a class="btn sun" style="margin-top:16px" href="#/studio">${esc(t('fv.make'))}${icon('right')}</a></section>
       <section class="section card elite-only"><h2>${esc(t('fv.stats'))}</h2>
-        <p class="muted">Monthly lead over the equal-weight list: ${pct(T.vs_equal.mean * 100, 2)}, 90% interval ${pct(T.vs_equal.lo * 100, 2)} to ${pct(T.vs_equal.hi * 100, 2)} (one-sided p ${T.vs_equal.p.toFixed(2)}, ${T.vs_equal.n} months). It beat ${pct(T.random.beats * 100, 0, false)} of ${T.random.runs} random five-name portfolios run under the same rules; 95% is the bar for calling it an edge.</p>
-        <h3 style="margin:14px 0 6px">${esc(t('fv.variant'))} (${mon(m.design.from)} – ${mon(m.design.to)})</h3>
-        <div class="scrollx"><table class="tbl4"><thead><tr><th>Version</th><th>A year</th><th>Worst fall</th><th>Sharpe</th></tr></thead><tbody>${Object.entries(m.design.stats).map(([k, s]) => `<tr><td>${esc(k.replace(/_/g, ' + '))}${k === m.variant ? ' <span class="tag cy">chosen</span>' : ''}</td><td>${p(s.cagr)}</td><td>${p(-s.max_dd)}</td><td>${s.sharpe0.toFixed(2)}</td></tr>`).join('')}</tbody></table></div></section>
+        <p class="muted">Monthly lead over holding every name equally: ${pct(T.vs_equal.mean * 100, 2)}, 90% interval ${pct(T.vs_equal.lo * 100, 2)} to ${pct(T.vs_equal.hi * 100, 2)} (one-sided p ${T.vs_equal.p.toFixed(2)}, ${T.vs_equal.n} months). Over ${esc(idx(m))}: ${pct(T.vs_index.mean * 100, 2)}, ${pct(T.vs_index.lo * 100, 2)} to ${pct(T.vs_index.hi * 100, 2)} (p ${T.vs_index.p.toFixed(3)}). It beat ${pct(T.random.beats * 100, 0, false)} of ${T.random.runs} random portfolios run under the same filters and sizes. It is called an edge only when it leads the equal list, the index and 95% of random portfolios, each beyond luck.</p>
+        <p class="muted">${m.family} rules in the family, ${m.kept} kept each December by return for risk after charges, at least 36 months of history before the first choice, turnover ${S.bot.turnover.toFixed(1)}× a year. The procedure was fixed before this test was run, but an earlier version of the bot had already been tested on some of the same years.</p></section>
       <p class="footnote">${esc(t('c.notAdvice'))}</p>`;
-    hover(v, m);
+    bindLines(v.querySelector('[data-lines]'), series(m), x => cash(x, m));
   }).catch(e => { console.error(e); if (!dead) v.querySelector('#fv').innerHTML = empty(esc(t('home.noData')), 'wifi'); });
   draw();
   onSeg(v, 'mk', x => { market = x; draw(); });

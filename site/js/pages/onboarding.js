@@ -4,7 +4,7 @@ import {settings, setSettings, store} from '../core/store.js';
 import {icon} from '../ui/icons.js';
 import {esc} from '../core/util.js';
 import {$} from '../ui/dom.js';
-import {account, resetAccount} from '../core/paperctl.js';
+import {account, resetAccount, tradable} from '../core/paperctl.js';
 
 add({
   'onb.welcome': ['Welcome to Tradomania', 'Tradomania में आपका स्वागत है', 'Tradomania mein welcome'],
@@ -51,7 +51,7 @@ export function start() {
     () => `<h1>${esc(t('onb.q1'))}</h1><div class="choice">${opt('markets', 'india', 'trend')}${opt('markets', 'crypto', 'block')}${opt('markets', 'both', 'globe')}</div>`,
     () => `<h1>${esc(t('onb.q2'))}</h1><div class="choice">${opt('experience', 'beginner', 'book')}${opt('experience', 'intermediate', 'candle')}${opt('experience', 'experienced', 'target')}</div>`,
     () => `<h1>${esc(t('onb.q3'))}</h1><div class="choice">${opt('goal', 'learn', 'learn')}${opt('goal', 'research', 'search')}${opt('goal', 'practice', 'trade')}</div>`,
-    () => `<h1>${esc(t('onb.q4'))}</h1><p class="muted">${esc(t('onb.q4.s'))}</p>${ans.markets !== 'crypto' ? capBlock('india') : ''}${ans.markets !== 'india' ? capBlock('crypto') : ''}`,
+    () => `<h1>${esc(t('onb.q4'))}</h1><p class="muted">${esc(t('onb.q4.s'))}</p>${ans.markets !== 'crypto' && tradable('india') ? capBlock('india') : ''}${ans.markets !== 'india' || !tradable('india') ? capBlock('crypto') : ''}`,
     () => `<h1>${esc(t('onb.q5'))}</h1><div class="choice">${LANGS.map(([k, l]) => `<button type="button" data-k="lang" data-v="${k}" aria-pressed="${ans.lang === k}"><span class="em">${k === 'en' ? 'Aa' : k === 'hi' ? 'अ' : 'Hi'}</span><div><b>${l}</b><span>${k === 'hl' ? 'Hindi + English' : ''}</span></div></button>`).join('')}</div>
       <label class="field" style="margin-top:8px">${esc(t('onb.name'))}<input class="input" id="onbname" maxlength="40" autocomplete="given-name" value="${esc(ans.name)}"></label>`,
     () => `<div class="illus" aria-hidden="true">${illus(1)}</div><h1>${esc(t('onb.ready'))}${ans.name ? ', ' + esc(ans.name) : ''}</h1><p class="muted" style="font-size:16px">${esc(t('onb.ready.s'))}</p>`

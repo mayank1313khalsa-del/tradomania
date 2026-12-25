@@ -1,5 +1,5 @@
 // Pieces several pages share: symbol badges, live prices, quote labels, the symbol picker.
-import {D, DEMO, quote, onQuote, findSym, feed} from '../core/data.js';
+import {D, DEMO, quote, onQuote, findSym, feed, education} from '../core/data.js';
 import {t, add, tri} from '../core/i18n.js';
 import {esc, money, pct, cls, initials, ago, dp, num} from '../core/util.js';
 import {sheet, sheetHead, $} from './dom.js';
@@ -8,6 +8,7 @@ import {sparkSVG} from './charts.js';
 
 add({
   'q.live': ['Live · {src}', 'लाइव · {src}', 'Live · {src}'],
+  'q.edu': ['Price of {d}', '{d} का भाव', '{d} ka price'],
   'q.delayed': ['Delayed · {age}', 'देरी से · {age}', 'Delayed · {age}'],
   'q.fictional': ['Fictional demo price', 'काल्पनिक डेमो भाव', 'Fictional demo price'],
   'q.none': ['No price available', 'कोई भाव उपलब्ध नहीं', 'Koi price available nahi'],
@@ -35,6 +36,7 @@ export function quoteLabel(sym, q = quote(sym)) {
   if (q.fictional || q.src === 'demo') return {text: t('q.fictional'), kind: 'demo'};
   if (String(q.src).startsWith('binance')) return {text: t('q.live', {src: q.src === 'binance-ws' ? 'Binance WebSocket' : 'Binance REST'}), kind: 'live', age: q.age};
   if (q.cur === 'USD') return {text: t('q.snapshot', {age: ago(q.age, t)}), kind: 'snapshot'};
+  if (education()) return {text: t('q.edu', {d: new Date(q.ts).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata'})}), kind: 'snapshot'};
   return {text: t('q.delayed', {age: ago(q.age, t)}), kind: 'delayed', age: q.age};
 }
 export const quoteDot = k => `<span class="dot ${k === 'live' ? 'cy' : k === 'delayed' ? 'am' : k === 'demo' ? 'vi' : ''}"></span>`;
@@ -71,7 +73,7 @@ export function symRow(row, {right = 'price', spark = true, btn = true} = {}) {
   const base = q?.open24 || row.prev, chg = base && p ? (p / base - 1) * 100 : row.chg;
   return `<li class="${btn ? 'btnrow' : ''}" data-sym="${esc(row.sym)}" ${btn ? 'tabindex="0" role="button"' : ''}>
     ${symBadge(row)}
-    <div class="grow"><div class="ellipsis" style="font-weight:600">${esc(row.name || row.sym)}</div><div class="small faint ellipsis">${esc(row.sym)} · ${esc(row.kind === 'demo' ? t('kind.demo') : row.sector || t('kind.' + row.kind))}</div></div>
+    <div class="grow"><div class="ellipsis" style="font-weight:600">${esc(row.name || row.sym)}</div><div class="small faint ellipsis">${esc(row.sym)} · ${esc(row.kind === 'demo' ? t('kind.demo') : row.sector || t('kind.' + row.kind))}${m === 'india' && education() && row.day ? ' · ' + esc(quoteLabel(row.sym).text) : ''}</div></div>
     ${spark && row.spark ? `<div class="adv-only" style="width:96px">${sparkSVG(row.spark.filter((_, i) => i % 2 === 0), (chg ?? 0) >= 0)}</div>` : ''}
     <div class="right"><div class="num" style="font-weight:650" data-px="${esc(row.sym)}">${p ? fmtLevel(p, row) : '–'}</div><div class="small num ${cls(chg)}" data-chg="${esc(row.sym)}">${chg != null ? pct(chg) : ''}</div></div>
   </li>`;

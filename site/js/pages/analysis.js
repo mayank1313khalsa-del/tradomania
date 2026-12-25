@@ -3,14 +3,14 @@
 // Guided pace pauses the worker between steps so a beginner can read; it never fakes progress.
 import {t, add, tri, getLang} from '../core/i18n.js';
 import {settings, setSettings, store, on} from '../core/store.js';
-import {D, quote, findSym, newestStockDay, engineIdeas} from '../core/data.js';
+import {D, quote, findSym, newestStockDay, engineIdeas, education} from '../core/data.js';
 import {statusFor, fmtIST, fmtUTC, dayKeyIST} from '../core/clock.js';
 import {esc, num, pct, money, round, hm, ago, download, cls, dp, clamp, fmtR, qtyFmt} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {seg, onSeg, info, empty, skel, countUp, toast, rangeFill, animateNumbers} from '../ui/dom.js';
 import {Candles, Fan, Histo} from '../ui/charts.js';
 import {symRow, onRowClick, bindLive, fmtPx, fmtMoney, quoteLabel, quoteDot, marketOf, symBadge, CUR_OF} from '../ui/common.js';
-import {account, rulesFor, todayFor} from '../core/paperctl.js';
+import {account, rulesFor, todayFor, tradable} from '../core/paperctl.js';
 import {sizePosition, riskChecks, roundTripCosts, fillCosts} from '../core/fin.js';
 import {STEPS} from '../core/analysis.js';
 
@@ -250,13 +250,15 @@ function picker(v) {
 function runView(v, sym) {
   const row = findSym(sym);
   if (!row || (row.kind !== 'stock' && row.kind !== 'crypto')) { v.innerHTML = `<a class="linkbtn" href="#/analysis">${icon('left')}${esc(t('an.back'))}</a>${empty(esc(t('disc.notFound', {s: sym})))}`; return; }
-  const market = marketOf(row), cur = CUR_OF[market];
+  const market = marketOf(row), cur = CUR_OF[market], past = market === 'india' && !!education();   // a look back at an old day, never a plan
+  const pastDay = past ? new Date((row.day || education().cutoff) + 'T12:00:00Z').toLocaleDateString('en-IN', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) : '';
   const S = settings();
   let paced = S.analysisPace !== 'full', worker = null, runId = 0, started = 0, stepNo = 0, chart = null, fan = null, histo = null, R = null, whatif = null, pauseTimer = null;
   const lastQ = quoteLabel(sym);
   v.innerHTML = `<a class="linkbtn" href="#/analysis">${icon('left')}${esc(t('an.back'))}</a>
   <div class="pagehead" style="margin-top:8px"><div class="row" style="gap:14px">${symBadge(row)}<div><h1 style="font-size:clamp(24px,5vw,32px)">${esc(row.name)}</h1><div class="small muted">${esc(sym)} · ${esc(row.sector || '')}</div></div></div>
     <div class="right"><div class="mid" data-px="${esc(sym)}">${quote(sym) ? fmtPx(quote(sym).price, market) : '–'}</div><div class="small faint" data-qlabel="${esc(sym)}">${quoteDot(lastQ.kind)}${esc(lastQ.text)}</div></div></div>
+  ${past ? `<div class="banner warn">${icon('history')}<div>${esc(t('edu.look', {d: pastDay}))}</div></div>` : ''}
   <div class="pipehead"><span class="runbadge" id="rb" aria-live="polite"></span><span class="grow"></span>${seg('pace2', [['paced', t('an.guided')], ['full', t('an.full')]], paced ? 'paced' : 'full')}<button class="btn sm ghost" id="again">${icon('refresh')}${esc(t('an.again'))}</button></div>
   <div class="cols"><div><ol class="pipeline" id="pipe">${STEPS.map((k, i) => `<li id="st-${k}" data-k="${k}"><span class="wire"></span><div class="node">${icon(STEP_ICON[k])}</div>
       <div class="stepcard"><button type="button" aria-expanded="false" aria-controls="ev-${k}"><div class="grow"><div class="st">${i + 1}. ${esc(t('s.' + k))} <span class="tag" data-tag>${esc(t('an.pending'))}</span><span class="small faint" data-ms></span></div>
@@ -275,14 +277,14 @@ function runView(v, sym) {
   $('#again').addEventListener('click', () => start());
 
   const ctxBase = (over = {}) => {
-    const acc = account(market), st = statusFor(market, new Date(), newestStockDay() || null);
+    const acc = account(market), st = past ? {open: false, phase: 'closed', key: row.day, min: 930, nextOpen: null} : statusFor(market, new Date(), newestStockDay() || null);
     const q = quote(sym), liveOk = q && (market === 'india' || String(q.src).startsWith('binance'));
     const sx = settings();
     const pick = [...(D.engine?.picks?.stock || []), ...(D.engine?.picks?.crypto || [])].find(p => p.sym === sym);
     const news = (D.engine?.desks?.news?.items || []).filter(n => n.sym === sym).concat(pick?.news || []).filter((n, i, a) => a.findIndex(x => x.title === n.title) === i);
     return {sym, market, base: BASE, builtAt: D.engine?.built_at || 0, builtIst: D.engine?.built_ist, now: Date.now(), status: {open: st.open, key: st.key, min: st.min, phase: st.phase, nextKey: st.nextOpen ? dayKeyIST(+st.nextOpen) : null},
       rules: {...rulesFor(market), ...(over.rules || {})}, settings: {stopRule: sx.stopRule || 'auto', stopPct: sx.stopPct ?? 1, tR: sx.tR ?? 2, n: sx.simN >= 100000 ? 100000 : 20000, seed: sx.seed || 19, ...(over.settings || {})},
-      cash: acc.cash, today: todayFor(acc), news, newsCollected: !!(D.engine?.desks?.news), analyst: (D.engine?.analyst || []).find(a => a.sym === sym) || null,
+      cash: acc.cash, today: todayFor(acc), news, newsCollected: !!(D.engine?.desks?.news), analyst: (D.engine?.analyst || []).find(a => a.sym === sym) || row.card || null,
       livePrice: liveOk ? q.price : null, refPrice: liveOk ? q.price : null, paced};
   };
   function start(kind = 'run', over = {}) {
@@ -374,12 +376,12 @@ function runView(v, sym) {
     const box = $('#results'), S2 = R.summary, st = S2.state;
     const head = stateHead(st);
     box.innerHTML = `<section class="section stack" style="gap:16px">
-      <div class="state ${st}" role="status"><div class="st-title">${icon(st === 'met' ? 'check' : st === 'waiting' ? 'clock' : st === 'elevated' ? 'warn' : st === 'failed' ? 'x' : st === 'closed' ? 'lock' : 'info')}${esc(t('state.' + st))}</div><p>${head}</p></div>
+      <div class="state ${st}" role="status"><div class="st-title">${icon(st === 'met' ? 'check' : st === 'waiting' ? 'clock' : st === 'elevated' ? 'warn' : st === 'failed' ? 'x' : st === 'closed' ? 'lock' : 'info')}${esc(t(past && st === 'closed' ? 'edu.case' : 'state.' + st))}</div><p>${head}</p></div>
       ${R.exit ? planBlock() : ''}
       ${reasonsBlock()}
       ${R.mc && R.mc.n ? tmBlock() : ''}
       ${engineBlock()}
-      <div class="row">${R.exit && st !== 'insufficient' ? `<button class="btn primary" data-a="practise">${icon('trade')}${esc(t(st === 'waiting' ? 'r.practiseWait' : 'r.practise'))}</button>` : ''}<button class="btn ghost" data-a="dl">${icon('dl')}${esc(t('r.download'))}</button><a class="btn ghost" href="#/analysis">${esc(t('r.another'))}</a></div>
+      <div class="row">${R.exit && st !== 'insufficient' && tradable(market) ? `<button class="btn primary" data-a="practise">${icon('trade')}${esc(t(st === 'waiting' ? 'r.practiseWait' : 'r.practise'))}</button>` : ''}<button class="btn ghost" data-a="dl">${icon('dl')}${esc(t('r.download'))}</button><a class="btn ghost" href="#/analysis">${esc(t('r.another'))}</a></div>
       <p class="footnote">${esc(t('c.notAdvice'))} ${esc(t('c.simNotPrediction'))}</p></section>`;
     animateNumbers(box);
     if (R.mc && R.mc.n) {
@@ -397,6 +399,7 @@ function runView(v, sym) {
     const e = R.entry || {}, x = R.exit || {};
     if (st === 'met' || st === 'elevated') return esc(t('st.' + st + '.p'));
     if (st === 'waiting') return esc(e.mode === 'wait' ? t('st.wait.p') : t('st.waiting.p', {lvl: fmtPx(e.need, market), t: hm(e.winB)}));
+    if (st === 'closed' && past) return esc(t('edu.case.p', {d: pastDay, px: fmtPx(x.entry, market)}));
     if (st === 'closed') return esc(t('st.closed.p', {px: fmtPx(x.entry, market), t: hm(e.entryMin)}));
     if (st === 'insufficient') return esc(t('st.insufficient.p', {why: e.mode === 'noToday' ? t('why.noToday') : R.mc?.reason ? t('mc.' + R.mc.reason) : !R.data?.enough ? t('i.few', {n: R.data?.full ?? 0}) : '–'}));
     if (e.mode === 'expired') return esc(t('st.expired.p', {t: hm(e.winB)}));
@@ -474,6 +477,7 @@ function runView(v, sym) {
     if (a === 'resim') { const c = calcWhatIf(); $('#results').innerHTML = ''; start('resim', {settings: {stopPrice: c.stop, targetPrice: c.target}, rules: {max_loss_per_trade_usd: whatif.maxLoss}}); li('exit').scrollIntoView({behavior: 'smooth', block: 'center'}); }
     if (a === 'wreset') { whatif = {stop: R.exit.stop, target: R.exit.target, maxLoss: +R.rules.max_loss_per_trade_usd}; $('#wm').value = whatif.maxLoss; syncWhatIf(true); }
     if (a === 'dl') download(`tradomania-analysis-${sym}-${new Date(R.at).toISOString().slice(0, 16).replace(/[:T]/g, '')}.json`, JSON.stringify({...R, note: 'Educational simulation. Not investment advice.'}, null, 1), 'application/json');
+    if (a === 'practise' && !tradable(market)) { toast(esc(t('edu.s')), 'info', 9000); return; }
     if (a === 'practise') {
       const c = calcWhatIf();
       sessionStorage.setItem('t2:ticket', JSON.stringify({sym, side: 'buy', type: R.summary.state === 'closed' ? 'limit' : 'market', limit: round(c.entry, dp(c.entry)), sl: round(c.stop, dp(c.stop)), tp: round(c.target, dp(c.target)), qty: c.sz.qty, product: 'intraday', strategy: 'analysis',
@@ -584,11 +588,11 @@ function runView(v, sym) {
       case 'volume': return d.hasVolume ? {line: esc(t('l.vol', {x: d.ratio != null ? d.ratio.toFixed(2) : '–', tier: t('tier.' + d.tier)})), data: `${d.sessions} sessions`,
         calc: `today so far        ${num(d.todayVol)}\nusual by this time  ${d.usualByNow != null ? num(d.usualByNow) : '–'} (median of 20 sessions)\nratio               ${d.ratio != null ? d.ratio.toFixed(2) + '×' : '–'}\navg daily value     ${d.avgDailyValue != null ? fmtMoney(d.avgDailyValue, market, {whole: true}) : '–'}\n→ liquidity tier    ${d.tier}`} : {line: esc(t('l.vol.none'))};
       case 'news': return d.count ? {line: esc(t('l.news', {n: d.count, p: d.pos, m: d.neg, age: d.newestAgeH != null ? ago(d.newestAgeH * 36e5, t) : '–'})), src: (d.sources || []).join(', '),
-        calc: (d.items || []).map(n => `${n.sent > 0 ? '+1' : n.sent < 0 ? '−1' : ' 0'}  ${n.title.slice(0, 90)}`).join('\n') + `\ntone = sum = ${d.tone}`} : {line: esc(t('l.news.none'))};
+        calc: (d.items || []).map(n => `${n.sent > 0 ? '+1' : n.sent < 0 ? '−1' : ' 0'}  ${n.title.slice(0, 90)}`).join('\n') + `\ntone = sum = ${d.tone}`} : {line: esc(t(past ? 'edu.news' : 'l.news.none'))};
       case 'trend': return d.missing ? {line: esc(t('l.trend.none'))} : {line: esc(t('l.trend', {n: d.trend, rsi: Math.round(d.rsi), atr: (+d.atr_pct).toFixed(1)})), src: 'Yahoo Finance daily bars via the engine',
         calc: `price vs 20-day avg  ${d.above20 ? 'above' : 'below'} (${f(d.sma20)})\nprice vs 50-day avg  ${d.above50 ? 'above' : 'below'} (${f(d.sma50)})\nprice vs 200-day avg ${d.above200 == null ? '–' : d.above200 ? 'above' : 'below'} (${d.sma200 ? f(d.sma200) : '–'})\nRSI (14)             ${(+d.rsi).toFixed(1)}\nATR % (14)           ${(+d.atr_pct).toFixed(2)}%\nreturns 1W ${pct(d.ret_1w, 1)} · 1M ${pct(d.ret_1m, 1)} · 3M ${pct(d.ret_3m, 1)} · 1Y ${pct(d.ret_1y, 1)}`};
       case 'entry': {
-        const line = d.mode === 'next' ? t('l.entry.next', {px: f(d.entry), t: hm(d.entryMin)}) : d.mode === 'triggered' ? (d.rebased ? t('l.entry.rebased', {t: hm(d.trigMin), ago: d.agoMin, px: f(d.entry)}) : t('l.entry.trig', {t: hm(d.trigMin), px: f(d.trigPx)}))
+        const line = d.mode === 'next' && past ? t('edu.entry', {d: pastDay, px: f(d.entry)}) : d.mode === 'next' ? t('l.entry.next', {px: f(d.entry), t: hm(d.entryMin)}) : d.mode === 'triggered' ? (d.rebased ? t('l.entry.rebased', {t: hm(d.trigMin), ago: d.agoMin, px: f(d.entry)}) : t('l.entry.trig', {t: hm(d.trigMin), px: f(d.trigPx)}))
           : d.mode === 'waiting' ? t('l.entry.waiting', {lvl: f(d.need), d: pct(d.distPct)}) : d.mode === 'wait' ? t('l.entry.wait') : d.mode === 'noToday' ? t('l.entry.noToday', {d: d.snapshotDay}) : t('l.entry.expired', {t: hm(d.winB)});
         return {line: esc(line), checked: t('e.entry.c', {a: hm(d.winA), b: hm(d.winB)}), calc: d.OR ? `range high ${f(d.OR.hi)}\nrule: first completed 5-min close > range high, ending ${hm(d.winA)}–${hm(d.winB)}\n${d.mode === 'triggered' ? `→ ${hm(d.trigMin)} close ${f(d.trigPx)} > ${f(d.OR.hi)} ✓` : d.mode === 'waiting' ? `→ not yet · price now ${f(d.observed)} (${pct(d.distPct)} below the trigger)` : '→ no close above the high in the window'}` : null};
       }

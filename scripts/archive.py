@@ -9,6 +9,8 @@ the record. Layout:
   india/SYM/YYYY-MM.json, crypto/SYM/YYYY-MM.json   completed sessions, one list per month
   ledger/ledger.jsonl                               a daily copy of state/ledger.jsonl
   ledger/heads.txt                                  one line a day: date, lines, head hash
+Indian sessions are stored once they are LAG_DAYS old, because this branch can be read by anyone and SEBI
+asks for a 30-day delay (docs/4.0/SEBI.md); the bars reach back about 84 days, so none is missed.
 A session already archived is never replaced by a shorter one. The ledger copy must extend the
 previous copy line for line; if it does not, the new file is kept beside it and flagged, never
 written over it. scripts/research.py reads the archive when TM_ARCHIVE points to it.
@@ -22,6 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BARS = os.path.join(ROOT, "site", "data", "bars")
 STATE = os.environ.get("TM_STATE") or os.path.join(ROOT, "state")
 FULL = {"india": 75, "crypto": 288}
+LAG_DAYS = 31
 
 
 def merge_sessions(adir, now=None):
@@ -29,16 +32,20 @@ def merge_sessions(adir, now=None):
     ist = now.astimezone(dt.timezone(dt.timedelta(hours=5, minutes=30)))
     added = 0
     for fn in sorted(os.listdir(BARS)) if os.path.isdir(BARS) else []:
-        doc = json.load(open(os.path.join(BARS, fn)))
+        with open(os.path.join(BARS, fn)) as fh:
+            doc = json.load(fh)
         market = "crypto" if doc.get("tz") == "UTC" else "india"
-        today = now.strftime("%Y-%m-%d") if market == "crypto" else ist.strftime("%Y-%m-%d")
-        closed_today = market == "india" and ist.hour * 60 + ist.minute >= 940
+        today = now.strftime("%Y-%m-%d")
+        limit = "9999" if market == "crypto" else (ist.date() - dt.timedelta(days=LAG_DAYS)).isoformat()
         for d in doc.get("days", []):
-            if len(d["b"]) < FULL[market] - 1 or (d["d"] >= today and not (d["d"] == today and closed_today)):
+            if len(d["b"]) < FULL[market] - 1 or d["d"] > limit or (market == "crypto" and d["d"] >= today):
                 continue
             path = os.path.join(adir, market, doc["sym"].replace("&", "_"), d["d"][:7] + ".json")
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            cur = json.load(open(path)) if os.path.exists(path) else []
+            cur = []
+            if os.path.exists(path):
+                with open(path) as fh:
+                    cur = json.load(fh)
             have = {x["d"]: i for i, x in enumerate(cur)}
             if d["d"] in have:
                 if len(cur[have[d["d"]]]["b"]) >= len(d["b"]):

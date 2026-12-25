@@ -51,7 +51,7 @@ export function render(v, [tabArg]) {
   let tab = ['mine', 'engine', 'backtests', 'sims'].includes(tabArg) ? tabArg : 'mine';
   // open on the account that has something in it, else the one chosen at the welcome step
   const busy = PC.MARKETS.find(m => { const a = PC.account(m); return a && (a.trades.length || Object.keys(a.positions).length); });
-  let market = busy || (settings().homeMarket === 'crypto' ? 'crypto' : 'india'), charts = [], offs = [];
+  let market = busy || (settings().homeMarket === 'crypto' || !PC.tradable('india') ? 'crypto' : 'india'), charts = [], offs = [];
   v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('pf.title'))}</h1><p>${esc(t('pf.sub'))}</p></div></div>
     <div class="chips scroll" role="tablist">${['mine', 'engine', 'backtests', 'sims'].map(k => `<button class="chip" role="tab" data-tab="${k}" aria-selected="${k === tab}" aria-pressed="${k === tab}">${esc(t('pf.t.' + k))}</button>`).join('')}</div>
     <div id="pbody" class="section"></div>`;
@@ -142,7 +142,7 @@ export function render(v, [tabArg]) {
   // ---------------------------------------------------------------- the engine's automated paper book
   function engine() {
     const E = D.engine; if (!E?.books) { body.innerHTML = `<div class="card">${empty(esc(t('home.noData')))}</div>`; return; }
-    const em = market === 'crypto' ? 'crypto' : 'india', B = E.books[em], cur = em === 'crypto' ? 'USDT' : 'INR';
+    const em = market === 'crypto' || !E.books.india ? 'crypto' : 'india', B = E.books[em], cur = em === 'crypto' ? 'USDT' : 'INR';
     const f = x => money(x, cur, {sign: x !== 0}), fp = x => money(x, cur, {d: x < 10 ? 4 : 2});
     const closed = (B.closed || []).map(c => { const own = Number.isFinite(c.costs), costs = own ? c.costs : roundTripCosts(em, em === 'india' ? 'intraday' : 'spot', c.qty, c.entry, c.exit); const net = own && Number.isFinite(c.net) ? c.net : c.pnl - costs; return {...c, gross: c.pnl, costs, net, Rnet: c.entry > c.stop ? net / (c.qty * (c.entry - c.stop)) : null, R: c.R}; });
     const rows = closed.map(c => ({net: c.net, gross: c.gross, costs: c.costs, R: c.Rnet, day: c.day}));

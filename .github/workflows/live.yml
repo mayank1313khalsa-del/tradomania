@@ -61,10 +61,12 @@ jobs:
             git -C "$A" push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" archive
           fi
           echo "TM_ARCHIVE=$A" >> "$GITHUB_ENV"
+      - name: Education cut (Indian prices at least 30 days old; must pass before anything is published)
+        run: python3 scripts/education.py site/data
       - name: Strategy Lab (reruns when a day old)
         continue-on-error: true
         run: python3 scripts/research.py --if-older 72000
-      - name: Tradomania Five (reruns when a day old)
+      - name: House bot, 3D market and Bot Studio history (reruns when a day old)
         continue-on-error: true
         run: python3 scripts/five.py --if-older 72000
       - name: Save the paper portfolio, alerts, ledger and health

@@ -25,17 +25,20 @@ What runs (`scripts/engine.py`, every 5 minutes in NSE hours, hourly otherwise):
 | 11 | Big money | volume versus the same time of day on past sessions (stands in for the US-only Pelosi desk) |
 
 The site (version 4.0, in `site/`) opens at one of three levels, Beginner,
-Intermediate or Elite. It has an animated stock map, a rules-only top-five bot
-with its test results, a tour in which the site shows itself, an Intelligence Centre that shows the
+Intermediate or Elite. It has a 3D market you can fly through and rewind to any
+month since 2012, an ask bar that answers money questions in English, Hindi and
+Hinglish, a Bot Studio that tests a bot described in words, a house bot with its
+full test record, a tour in which the site shows itself, an Intelligence Centre that shows the
 engine's 15 stages, a Strategy Lab that tests ten strategies after costs, an
 AutoPilot practice book under an independent risk engine, an 11-step market
 analysis that shows its evidence,
-personal paper trading with live crypto prices and delayed NSE prices, a
+paper trading with live crypto prices (Indian prices are at least 30 days old and
+are for learning only), a
 12-lesson academy in English, Hindi and Hinglish, and a results dashboard that
-never hides losses. The 1.x page is kept at `/legacy/`. Edit
+never hides losses. Edit
 `scripts/universe.json` to change the list.
 
-- [docs/4.0/BOTS.md](docs/4.0/BOTS.md): the top-five bot, how it was tested, and why it has no proven edge
+- [docs/4.0/BOTS.md](docs/4.0/BOTS.md): the house bot, how it was tested, and why it has no proven edge
 - [docs/4.0/SEBI.md](docs/4.0/SEBI.md): the SEBI rules that shape the product
 - [docs/4.0/LAUNCH.md](docs/4.0/LAUNCH.md): domain, hosting, many users and payment
 - [docs/3.0/RELEASE.md](docs/3.0/RELEASE.md): the 3.0 release report: status of each part, the A to G comparison, rollback

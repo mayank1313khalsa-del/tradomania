@@ -6,11 +6,12 @@ same things where they matter: next to the number, in "Show me how", and in Sett
 
 ## Market data
 
-- **NSE prices are delayed and unofficial.**
-  - The engine reads them from Yahoo Finance's free chart service on GitHub Actions.
-  - It runs about every 5 minutes in market hours, and GitHub can start those runs late or skip them.
-  - Every price on the page shows its age. Orders refuse an NSE price older than 20 minutes.
-  - The 5-minute bars cover about the last 60 days, which is the most Yahoo serves.
+- **NSE prices are at least 31 days old, and unofficial.**
+  - They come from Yahoo Finance's free chart service. `scripts/education.py` removes everything newer before the
+    site is published ([4.0/SEBI.md](4.0/SEBI.md)).
+  - Each price shows its date. An analysis of an Indian share is a case study of that day, not a plan.
+  - The 5-minute bars reach back about 84 days, so about 40 sessions are left after the cut.
+  - News, scans and picks for Indian shares are not published, because they would be newer than the prices.
 - **Crypto prices are live from Binance's public feed in USDT.**
   - The source is the WebSocket, with a REST fallback when the WebSocket is blocked.
   - Some networks and countries block Binance. When the live feed is missing, crypto paper orders
@@ -60,6 +61,8 @@ shown. It does not mean the trade will work.
 
 ## Paper trading
 
+- **Crypto and the Demo market only.** Practice trading on NSE shares is off in 4.0. The NSE rules below still apply to
+  accounts opened in an earlier version, which can be read but not traded.
 - **Fills are simulated.**
   - Market orders fill at the quote. Crypto uses the live best bid or ask; an order larger than the
     size shown at that price pays more for the rest.

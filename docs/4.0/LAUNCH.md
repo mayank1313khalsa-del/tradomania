@@ -4,7 +4,10 @@ Steps marked **owner** need your identity, money or signature, so only you can d
 
 ## 1. Settle what may be sold (owner)
 
-- Choose education or research, and have a lawyer confirm it: [SEBI.md](SEBI.md).
+- 4.0 is built for the education route. Have a lawyer confirm it before you charge: [SEBI.md](SEBI.md).
+- The engine keeps its working files, with newer Indian prices, on the repository's `state` branch, and older sessions on
+  `archive`. Make the repository private, or move those files to private storage, before a paid launch. A private
+  repository needs a paid GitHub plan for Pages, or the new host below.
 - Get a data licence. [Yahoo says](https://help.yahoo.com/kb/finance/SLN2310.html) its finance data must not be
   redistributed, and [NSE's policy](https://www.nseindia.com/static/market-data/nse-data-policy) puts
   redistribution under separate agreements. Ask NSE Data & Analytics for a quote for old, end-of-day prices.
@@ -17,7 +20,7 @@ Steps marked **owner** need your identity, money or signature, so only you can d
    [not meant for running an online business](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
    and has a soft limit of 100 GB a month. The site is plain files, so any static host works. Cloudflare Pages
    [advertises unlimited bandwidth](https://www.cloudflare.com/products/pages) and allows
-   [20,000 files](https://developers.cloudflare.com/pages/platform/limits) on its free plan; this site has about 240.
+   [20,000 files](https://developers.cloudflare.com/pages/platform/limits) on its free plan; this site has about 260.
    Read the host's terms on commercial use first.
 3. Change the publish step in `.github/workflows/live.yml` to the new host. Its count limits matter: this workflow
    publishes every 5 minutes in market hours, and hosts can limit or charge for each deploy.

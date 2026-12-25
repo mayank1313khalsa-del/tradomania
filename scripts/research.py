@@ -767,6 +767,15 @@ def ablation(data, market, rules, tick_fn, mkt_rows, capital):
 STATE = os.environ.get("TM_STATE") or os.path.join(ROOT, "state")
 
 
+def education_cutoff():
+    """The last Indian session scripts/education.py left in the data, or a far date when it has not run."""
+    try:
+        with open(os.path.join(DATA, "engine.json")) as fh:
+            return (json.load(fh).get("education") or {}).get("cutoff") or "9999"
+    except (OSError, ValueError):
+        return "9999"
+
+
 def main():
     t0 = time.time()
     if "--if-older" in sys.argv:
@@ -774,7 +783,9 @@ def main():
         kept = os.path.join(STATE, "lab.json")
         if os.path.exists(kept):
             doc = json.load(open(kept))
-            if time.time() - doc.get("built_at", 0) < age:
+            last = ((doc.get("markets") or {}).get("india") or {}).get("last") or ""
+            # a result that saw Indian prices newer than the education cut is never reused
+            if time.time() - doc.get("built_at", 0) < age and last <= education_cutoff():
                 os.makedirs(DATA, exist_ok=True)
                 with open(os.path.join(DATA, "lab.json"), "w") as fh:
                     json.dump(doc, fh, separators=(",", ":"))

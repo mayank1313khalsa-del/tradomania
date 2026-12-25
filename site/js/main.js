@@ -8,26 +8,28 @@ import {sheet, sheetHead, toast, $, closeSheets} from './ui/dom.js';
 import {ago, esc} from './core/util.js';
 import {explainTerm} from './content/glossary.js';
 import {paperBoot} from './core/paperctl.js';
+import './ui/askbar.js';
+import {loadHistory} from './core/five.js';
 
 const ROUTES = {
   home: () => import('./pages/home.js'), discover: () => import('./pages/discover.js'), intelligence: () => import('./pages/intelligence.js'),
   analysis: () => import('./pages/analysis.js'), autopilot: () => import('./pages/autopilot.js'), trade: () => import('./pages/trade.js'),
   lab: () => import('./pages/lab.js'), portfolio: () => import('./pages/portfolio.js'), learn: () => import('./pages/learn.js'),
-  map: () => import('./pages/map.js'), five: () => import('./pages/five.js'), plans: () => import('./pages/plans.js'),
+  map: () => import('./pages/map.js'), five: () => import('./pages/five.js'), plans: () => import('./pages/plans.js'), studio: () => import('./pages/studio.js'),
   settings: () => import('./pages/settings.js'), health: () => import('./pages/health.js')
 };
 // What the menu shows at each level. The first four sit in the phone tab bar; everything else, including the
 // tools of higher levels, opens from More, so no page is ever locked away.
-const ALL = {home: ['home', 'nav.home'], map: ['data', 'nav.map', 'nav.map.s'], five: ['target', 'nav.five'], trade: ['trade', 'nav.trade', 'nav.trade.s'], learn: ['learn', 'nav.learn'],
+const ALL = {home: ['home', 'nav.home'], map: ['data', 'nav.map', 'nav.map.s'], five: ['target', 'nav.five'], studio: ['ai', 'nav.studio', 'nav.studio.s'], trade: ['trade', 'nav.trade', 'nav.trade.s'], learn: ['learn', 'nav.learn'],
   discover: ['discover', 'nav.discover'], intelligence: ['network', 'nav.intelligence'], portfolio: ['portfolio', 'nav.portfolio'], autopilot: ['pilot', 'nav.autopilot'], lab: ['lab', 'nav.lab'],
   plans: ['spark', 'nav.plans'], settings: ['settings', 'nav.settings'], health: ['pulse', 'nav.health']};
-const MENU = {beginner: ['home', 'map', 'five', 'trade', 'learn'], intermediate: ['home', 'map', 'five', 'trade', 'discover', 'intelligence', 'portfolio', 'learn'],
-  elite: ['home', 'map', 'five', 'trade', 'discover', 'intelligence', 'lab', 'autopilot', 'portfolio', 'learn']};
+const MENU = {beginner: ['home', 'map', 'five', 'studio', 'trade', 'learn'], intermediate: ['home', 'map', 'five', 'studio', 'trade', 'discover', 'intelligence', 'portfolio', 'learn'],
+  elite: ['home', 'map', 'five', 'studio', 'trade', 'discover', 'intelligence', 'lab', 'autopilot', 'portfolio', 'learn']};
 const FOOT = {beginner: ['plans', 'settings'], intermediate: ['plans', 'settings'], elite: ['plans', 'settings', 'health']};
 const NAV_OF = {analysis: 'intelligence'};   // a page that belongs to a section shown under another name
 // links from the old site and from 2.0 keep working
 const LEGACY = {picks: 'home', book: 'portfolio/engine', desks: 'intelligence', market: 'discover', search: 'discover', planner: 'analysis', rules: 'settings', claude: 'intelligence',
-  engine: 'intelligence', academy: 'learn', trust: 'health', system: 'health', strategy: 'lab'};
+  engine: 'intelligence', academy: 'learn', trust: 'health', system: 'health', strategy: 'lab', bot: 'studio', bots: 'studio', city: 'map'};
 
 let cleanup = null, current = '', navSeq = 0;
 const view = () => $('#view');
@@ -61,9 +63,10 @@ function shell() {
         ${LEVELS.map(l => `<button type="button" data-mode="${l}" aria-pressed="${s.mode === l}">${esc(t('mode.' + l))}</button>`).join('')}
       </div>
       <button type="button" class="levelbtn" id="levelbtn" aria-haspopup="dialog" aria-label="${esc(t('lv.title'))}">${esc(t('mode.' + s.mode))}${icon('chevron')}</button>
+      <button type="button" class="iconbtn" id="askbtn" data-ask aria-label="${esc(t('as.btn'))}">${icon('search')}</button>
       <button class="iconbtn" id="langbtn" aria-label="Language">${icon('globe')}</button>
       <button class="iconbtn" id="themebtn" aria-label="Theme">${icon(s.theme === 'light' ? 'moon' : 'sun')}</button>
-      <a class="iconbtn" href="#/settings" aria-label="${esc(t('nav.settings'))}">${icon('settings')}</a>
+      <a class="iconbtn setbtn" href="#/settings" aria-label="${esc(t('nav.settings'))}">${icon('settings')}</a>
     </header>
     <nav class="tabbar" aria-label="Main">${MENU[s.mode].map((r, i) => navLink(r, i > 3)).join('')}
       <span class="navsep wide" role="separator"></span>${FOOT[s.mode].map(r => navLink(r, true)).join('')}
@@ -124,10 +127,14 @@ async function route() {
     return;
   }
   if (my !== navSeq) return;   // a newer navigation started while this page was loading
-  if (typeof cleanup === 'function') { try { cleanup(); } catch (e) {} }
   const v = view(), same = current === key;
-  const swap = () => { v.innerHTML = ''; v.classList.remove('view-enter'); void v.offsetWidth; v.classList.add('view-enter'); cleanup = mod.render(v, rest); };
-  if (!same && document.startViewTransition && !document.hidden && settings().motion !== 'reduced' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // the old page is closed at the moment the new one is drawn; if two moves come close together, only the last draws
+  const swap = () => {
+    if (my !== navSeq) return;
+    if (typeof cleanup === 'function') { try { cleanup(); } catch (e) {} } cleanup = null;
+    v.innerHTML = ''; v.classList.remove('view-enter'); void v.offsetWidth; v.classList.add('view-enter'); cleanup = mod.render(v, rest);
+  };
+  if (!same && current && document.startViewTransition && !document.hidden && settings().motion !== 'reduced' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const tr = document.startViewTransition(swap);
     tr.ready.catch(() => {}); tr.finished.catch(() => {}); tr.updateCallbackDone?.catch(() => {});
   } else swap();
@@ -152,6 +159,7 @@ async function boot() {
   on('data', () => { statusPill(); window.dispatchEvent(new CustomEvent('t2:data')); });
   on('feed', statusPill);
   addEventListener('hashchange', route);
+  if (/^#?\/?(home|map|studio|$)/.test(location.hash)) loadHistory('india').catch(() => {});   // the 3D market waits on this file, so ask early
   await loadSnapshot();
   startPolling(); startCrypto(); startDemo();
   paperBoot();

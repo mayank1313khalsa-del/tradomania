@@ -114,9 +114,10 @@ const fmtT = (ms, m, date = true) => ms ? (m === 'india' ? fmtIST(new Date(ms), 
 
 export function render(v, [mArg, symArg]) {
   const s0 = settings();
-  let market = PC.MARKETS.includes(mArg) ? mArg : (s0.homeMarket === 'crypto' ? 'crypto' : 'india');
-  let symFromUrl = symArg ? decodeURIComponent(symArg).toUpperCase() : null;
-  if (symFromUrl) { const r = findSym(symFromUrl); if (r && marketOf(r) !== market) market = marketOf(r); }
+  const OPEN = PC.MARKETS.filter(PC.tradable), noIndia = !PC.tradable('india');
+  let market = OPEN.includes(mArg) ? mArg : (s0.homeMarket === 'crypto' || noIndia ? 'crypto' : 'india');
+  let symFromUrl = symArg && !(noIndia && mArg === 'india') ? decodeURIComponent(symArg).toUpperCase() : null;
+  if (symFromUrl) { const r = findSym(symFromUrl); if (r && !PC.tradable(marketOf(r))) symFromUrl = null; else if (r && marketOf(r) !== market) market = marketOf(r); }
   const T = {sym: null, side: 'buy', type: 'market', qty: '', limit: '', sl: '', tp: '', product: 'intraday', tif: 'gtc', key: PC.newKey(), plan: null, strategy: 'manual', fromPlan: null};
   // a ticket handed over from the Analysis page
   try {
@@ -131,7 +132,7 @@ export function render(v, [mArg, symArg]) {
   let curve = null, histTab = 'trades', offs = [], pvTimer = null, posTimer = null;
   const acc = () => PC.account(market);
   v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('tr.title'))}</h1><p>${esc(t('tr.sub'))}</p></div>
-      ${seg('acc', PC.MARKETS.map(m => [m, esc(t('tr.acc.' + m))]), market, 'full')}</div>
+      ${seg('acc', OPEN.map(m => [m, esc(t('tr.acc.' + m))]), market, 'full')}</div>
     <div id="banners" class="stack" style="gap:8px"></div>
     <div class="cols wide-left section">
       <div class="stack">
@@ -154,7 +155,7 @@ export function render(v, [mArg, symArg]) {
     return `<span class="dot vi"></span>${esc(t('tr.status.demo'))}`;
   }
   function drawBanners() {
-    $('#banners').innerHTML = `<div class="banner ok">${icon('lock')}<div><b>${esc(t('tr.paperOnly'))}</b><div class="small" style="margin-top:4px">${statusLine()}</div></div></div>
+    $('#banners').innerHTML = `${noIndia ? `<div class="banner ${mArg === 'india' ? 'warn' : ''}">${icon('info')}<div><b>${esc(t('edu.h'))}</b><div class="small" style="margin-top:4px">${esc(t('edu.s'))}</div></div></div>` : ''}<div class="banner ok">${icon('lock')}<div><b>${esc(t('tr.paperOnly'))}</b><div class="small" style="margin-top:4px">${statusLine()}</div></div></div>
       <div class="banner ${market === 'demo' ? 'vi' : 'info'}">${icon(market === 'demo' ? 'dice' : 'info')}<div class="small">${esc(t('tr.' + market + '.note'))} ${esc(t(PC.isCloud(market) ? 'tr.cloud' : 'tr.guest'))}</div></div>`;
   }
 

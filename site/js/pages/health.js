@@ -3,7 +3,7 @@
 // ledger.json; nothing here is estimated or decorated.
 import {t, add} from '../core/i18n.js';
 import {on} from '../core/store.js';
-import {D, dataUrl, feed, newestStockDay} from '../core/data.js';
+import {D, dataUrl, feed, newestStockDay, education} from '../core/data.js';
 import {nseStatus, fmtIST} from '../core/clock.js';
 import {esc, num, ago} from '../core/util.js';
 import {icon} from '../ui/icons.js';
@@ -12,6 +12,7 @@ add({
   'hl.title': ['System health and trust', 'सिस्टम हेल्थ और भरोसा', 'System health aur trust'],
   'hl.sub': ['How fresh the data is, what ran and when, what has been verified and what has not.', 'डेटा कितना ताज़ा है, क्या कब चला, क्या जाँचा गया और क्या नहीं।', 'Data kitna fresh hai, kya kab chala, kya verify hua aur kya nahi.'],
   'hl.fresh': ['Data freshness', 'डेटा की ताज़गी', 'Data ki freshness'], 'hl.engine': ['Engine run', 'इंजन रन', 'Engine run'], 'hl.nse': ['NSE prices', 'NSE भाव', 'NSE prices'], 'hl.crypto': ['Crypto prices', 'क्रिप्टो भाव', 'Crypto prices'],
+  'hl.nseEdu': ['Prices end on {d}, at least 30 days ago, by SEBI\'s rule for educational sites', 'भाव {d} तक के हैं, SEBI के शैक्षणिक नियम के अनुसार कम से कम 30 दिन पुराने', 'Prices {d} tak ke hain, SEBI ke educational rule ke hisaab se kam se kam 30 din purane'],
   'hl.nseTxt': ['Yahoo Finance, about 15 minutes delayed; latest trading day {d}', 'Yahoo Finance, लगभग 15 मिनट देर; ताज़ा ट्रेडिंग दिन {d}', 'Yahoo Finance, lagbhag 15 minute late; latest trading day {d}'],
   'hl.cryptoLive': ['Live from Binance in this browser', 'इस ब्राउज़र में Binance से लाइव', 'Is browser mein Binance se live'], 'hl.cryptoSnap': ['Binance not reachable from this browser; showing the engine\'s snapshot', 'इस ब्राउज़र से Binance नहीं मिला; इंजन का स्नैपशॉट', 'Is browser se Binance nahi mila; engine ka snapshot'],
   'hl.runs': ['Recent engine runs', 'हाल के इंजन रन', 'Recent engine runs'], 'hl.runsTxt': ['Scheduled on GitHub Actions; runs can start late or be skipped. Gap is the time since the run before.', 'GitHub Actions पर निर्धारित; रन देर से शुरू हो सकते हैं या छूट सकते हैं। अंतर = पिछले रन से समय।', 'GitHub Actions pe scheduled; runs late shuru ho sakte hain ya skip ho sakte hain. Gap = pichhle run se time.'],
@@ -65,7 +66,7 @@ export function render(v) {
     v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('hl.title'))}</h1><p>${esc(t('hl.sub'))}</p></div></div>
       <div class="card section"><h3>${icon('clock')} ${esc(t('hl.fresh'))}</h3><div class="tiles">
         <div class="tile"><div class="small muted">${esc(t('hl.engine'))}</div><div class="v">${age != null ? esc(ago(age, t)) : esc(t('hl.none'))}</div><div class="small faint">${esc(E?.built_ist || '')}</div></div>
-        <div class="tile"><div class="small muted">${esc(t('hl.nse'))}</div><div class="v"><span class="dot ${st.open ? 'on' : ''}"></span> ${esc(t(st.open ? 'status.nseOpen' : 'status.nseClosed'))}</div><div class="small faint">${esc(t('hl.nseTxt', {d: newestStockDay() || '–'}))}</div></div>
+        <div class="tile"><div class="small muted">${esc(t('hl.nse'))}</div><div class="v"><span class="dot ${st.open ? 'on' : ''}"></span> ${esc(t(st.open ? 'status.nseOpen' : 'status.nseClosed'))}</div><div class="small faint">${esc(education() ? t('hl.nseEdu', {d: education().cutoff}) : t('hl.nseTxt', {d: newestStockDay() || '–'}))}</div></div>
         <div class="tile"><div class="small muted">${esc(t('hl.crypto'))}</div><div class="v"><span class="dot ${live ? 'cy' : ''}"></span> ${esc(t(live ? 'hl.cryptoLive' : 'hl.cryptoSnap'))}</div></div></div></div>
       <div class="card section"><h3>${icon('engine')} ${esc(t('hl.runs'))}</h3><p class="small faint">${esc(t('hl.runsTxt'))}</p>${runs.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>${esc(t('hl.c.at'))}</th><th class="r">${esc(t('hl.c.took'))}</th><th class="r">${esc(t('hl.c.gap'))}</th><th class="r">${esc(t('hl.c.sym'))}</th><th class="r">${esc(t('hl.c.q'))}</th><th class="r">${esc(t('hl.c.fail'))}</th><th>${esc(t('hl.c.chain'))}</th></tr></thead><tbody>${runs.map(r => `<tr><td class="small">${esc(fmtIST(new Date(r.at * 1000), {date: true}))} IST</td><td class="r num">${r.seconds != null ? Math.round(r.seconds) + ' s' : '–'}</td><td class="r num">${r.gap_min != null ? Math.round(r.gap_min) + ' min' : '–'}</td><td class="r num">${num(r.symbols)}</td><td class="r num ${r.quarantined ? 'dn' : ''}">${r.quarantined}</td><td class="r num ${r.yahoo_fail + r.binance_fail ? 'warn' : ''}">${(r.yahoo_fail || 0) + (r.binance_fail || 0)}${r.fallback ? ` · ${r.fallback} backup` : ''}</td><td><span class="tag ${r.chain_ok === false ? 'rd' : 'em'}">${esc(t(r.chain_ok === false ? 'hl.broken' : 'hl.intact'))}</span></td></tr>`).join('')}</tbody></table></div>` : `<p class="small muted">${esc(t('hl.none'))}</p>`}
         ${H ? `<p class="small faint" style="margin:8px 0 0">${esc(H.scheduler || '')}${H.median_gap_min != null ? `; median gap ${Math.round(H.median_gap_min)} min, longest ${Math.round(H.max_gap_min)} min` : ''}</p>` : ''}</div>

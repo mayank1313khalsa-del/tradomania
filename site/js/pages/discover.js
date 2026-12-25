@@ -1,6 +1,8 @@
 // Discover: every stock, index, coin and demo instrument, with a simple detail page each.
 import {t, add, tri} from '../core/i18n.js';
-import {D, DEMO, quote, getBars, binanceDays, demoHistory, findSym, ruleStatus} from '../core/data.js';
+import {D, DEMO, quote, getBars, binanceDays, demoHistory, findSym, ruleStatus, education} from '../core/data.js';
+import {tradable} from '../core/paperctl.js';
+import {openAsk} from '../ui/askbar.js';
 import {settings} from '../core/store.js';
 import {esc, pct, cls, num, short, shortIntl, ago, fmtR} from '../core/util.js';
 import {icon} from '../ui/icons.js';
@@ -35,12 +37,12 @@ export function render(v, [sym]) {
   if (sym) return detail(v, decodeURIComponent(sym));
   let filter = 'all', sort = 'movers', q = '';
   const offs = [];
-  v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('disc.title'))}</h1><p>${esc(t('disc.sub'))}</p></div></div>
+  v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('disc.title'))}</h1><p>${esc(t('disc.sub'))}${education() ? ' ' + esc(t('data.eduNote')) : ''}</p></div></div>
     <div class="stack" style="gap:12px"><div class="inputwrap">${icon('search')}<input class="input" id="dq" placeholder="${esc(t('pick.ph'))}" autocomplete="off" aria-label="${esc(t('c.search'))}"></div>
     <div class="row between">${seg('df', [['all', t('disc.all')], ['stock', t('disc.stocks')], ['index', t('disc.indices')], ['crypto', t('disc.crypto')], ['demo', t('disc.demo')]], filter)}
     <label class="row small muted" style="gap:8px">${esc(t('disc.sort'))}<select class="input" id="ds" style="min-height:38px;width:auto;font-size:14px"><option value="movers">${esc(t('disc.movers'))}</option><option value="gainers">${esc(t('disc.gainers'))}</option><option value="losers">${esc(t('disc.losers'))}</option><option value="name">${esc(t('disc.name'))}</option></select></label></div></div>
     <div class="card" style="margin-top:14px;padding:6px 12px"><ul class="list" id="dl"></ul></div><p class="small faint" id="dc"></p>
-    <p class="footnote">${esc(t('data.delayedNote'))}</p>`;
+    ${education() ? '' : `<p class="footnote">${esc(t('data.delayedNote'))}</p>`}`;
   const chg = r => { const qq = quote(r.sym); const b = qq?.open24 || r.prev; return b && qq?.price ? (qq.price / b - 1) * 100 : (r.chg ?? 0); };
   const draw = () => {
     let rows = [...D.universe, ...DEMO].filter(r => filter === 'all' ? r.kind !== 'demo' : r.kind === filter);
@@ -61,16 +63,17 @@ export function render(v, [sym]) {
 function detail(v, sym) {
   const row = findSym(sym);
   if (!row) { v.innerHTML = `<a class="linkbtn" href="#/discover">${icon('left')}${esc(t('disc.back'))}</a>${empty(esc(t('disc.notFound', {s: sym})))}`; return; }
-  const m = marketOf(row), q = quote(sym), an = (D.engine?.analyst || []).find(a => a.sym === sym), pick = [...(D.engine?.picks?.stock || []), ...(D.engine?.picks?.crypto || [])].find(p => p.sym === sym);
+  const m = marketOf(row), q = quote(sym), an = (D.engine?.analyst || []).find(a => a.sym === sym) || row.card, pick = [...(D.engine?.picks?.stock || []), ...(D.engine?.picks?.crypto || [])].find(p => p.sym === sym);
   const lead = (D.engine?.leader || []).find(x => x.sym === sym), rs = ruleStatus(m), pc0 = x => x == null ? '–' : Math.round(x * 100) + '%';
   const news = (D.engine?.desks?.news?.items || []).filter(n => n.sym === sym).concat(pick?.news || []).filter((n, i, a) => a.findIndex(x => x.title === n.title) === i).slice(0, 6);
   const base = q?.open24 || row.prev, c = base && q?.price ? (q.price / base - 1) * 100 : row.chg;
   const ql = quoteLabel(sym);
+  v.addEventListener('click', e => { if (e.target.closest('#askit')) openAsk({label: t('edu.ask', {n: row.name || sym}), do: {kind: 'about', who: {sym, market: m, name: row.name || sym}}}); });
   v.innerHTML = `<a class="linkbtn" href="#/discover">${icon('left')}${esc(t('disc.back'))}</a>
   <div class="pagehead" style="margin-top:8px"><div class="row" style="gap:14px">${symBadge(row)}<div><h1 style="font-size:clamp(24px,5vw,32px)">${esc(row.name || sym)}</h1><div class="small muted">${esc(sym)} · ${esc(row.sector || t('kind.' + row.kind))}</div></div></div>
     <div class="right"><div class="big" data-px="${esc(sym)}">${q ? fmtLevel(q.price, row) : '–'}</div><div class="num ${cls(c)}" data-chg="${esc(sym)}">${c != null ? pct(c) : ''}</div><div class="small faint" data-qlabel="${esc(sym)}">${quoteDot(ql.kind)}${esc(ql.text)}</div></div></div>
   ${row.kind === 'demo' ? `<div class="banner vi">${icon('info')}<div>${esc(t('disc.fictional'))}</div></div>` : ''}
-  <div class="row" style="margin:14px 0">${row.kind !== 'index' && row.kind !== 'demo' ? `<a class="btn ai" href="#/analysis/${encodeURIComponent(sym)}">${icon('ai')}${esc(t('disc.analyse'))}</a>` : ''}${row.kind !== 'index' ? `<a class="btn primary" href="#/trade/${m}/${encodeURIComponent(sym)}">${icon('trade')}${esc(t('disc.practise'))}</a>` : ''}</div>
+  <div class="row" style="margin:14px 0">${row.kind !== 'index' && row.kind !== 'demo' ? `<a class="btn ai" href="#/analysis/${encodeURIComponent(sym)}">${icon('ai')}${esc(t('disc.analyse'))}</a>` : ''}${row.kind !== 'index' && tradable(m) ? `<a class="btn primary" href="#/trade/${m}/${encodeURIComponent(sym)}">${icon('trade')}${esc(t('disc.practise'))}</a>` : ''}${row.kind !== 'demo' && row.kind !== 'index' ? `<button type="button" class="btn" id="askit">${icon('search')}${esc(t('edu.ask', {n: row.name || sym}))}</button>` : ''}</div>
   <div class="cols wide-left"><div class="stack">
     <div class="card"><div class="cardhead"><h3>${icon('candle')} <span id="ct">${esc(t(row.kind === 'demo' ? 'disc.chartD' : m === 'crypto' ? 'disc.chartC' : 'disc.chart'))}</span></h3></div><div id="ch" class="chart h300">${skel(300)}</div></div>
     ${pick ? `<div class="card accent-vi"><div class="cardhead"><h3>${icon('engine')} ${esc(t('disc.engine'))}</h3><span class="tag vi">${esc(t('home.scoreTag', {s: Math.round(pick.score)}))}</span></div><ul style="margin:0;padding-left:18px" class="small">${pick.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><p class="small faint" style="margin:8px 0 0">${esc(t('score.note'))} ${info('score')}</p></div>` : ''}

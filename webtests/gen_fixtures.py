@@ -5,7 +5,9 @@ Writes webtests/fixtures/cross.json (not committed; run.sh makes it first):
   costs   random fills priced by the engine's cost estimate (scripts/engine.py)
   quant   the 3.0 calculation spec (scripts/quant.py): trades, plan economics, ticks, distributions,
           the session bootstrap, sizing, and whole simulated paths priced after costs
-The JavaScript suites (suites/cross.js, suites/quant.js) compute the same cases with site/js/core.
+Writes webtests/fixtures/studio.json too: made-up monthly panels and random rules run by scripts/panel.py, which
+the Bot Studio's simulator (site/js/core/panel.js) must reproduce month for month (suites/studio.js).
+The JavaScript suites compute the same cases with site/js/core.
 
 Usage: python3 -I webtests/gen_fixtures.py [cases]
 """
@@ -180,5 +182,46 @@ def quant_cases(rnd, n):
     return out
 
 
+def studio(cases):
+    """Random panels with gaps, late listings and ties, and random rules, priced by scripts/panel.py."""
+    p = load("panel_x", os.path.join(ROOT, "scripts", "panel.py"))
+    rnd, out = random.Random(SEED + 5), []
+    for _ in range(cases):
+        T, k = rnd.randint(22, 60), rnd.randint(8, 24)
+        dates = [f"{2010 + (m // 12)}-{m % 12 + 1:02d}-28" for m in range(T)]
+        syms = []
+        for i in range(k):
+            a, x, c, o = rnd.choice([0, 0, 0, rnd.randint(1, T // 2)]), 10 ** rnd.uniform(0, 4), [], []
+            for t in range(T):
+                x *= math.exp(rnd.gauss(0.01, 0.09))
+                gone = t < a or rnd.random() < 0.01
+                c.append(None if gone else round(x, 2))
+                o.append(None if gone else round(x * math.exp(rnd.gauss(0, 0.01)), 2))
+            seen = [t >= a + 12 for t in range(T)]
+            syms.append({"sym": f"S{i:02d}", "sector": "ABCDE"[rnd.randrange(5)], "c": c, "o": o,
+                         "vol": [round(rnd.uniform(0.02, 0.9), 2) if s else None for s in seen],
+                         "ab": [rnd.randint(0, 1) if s else None for s in seen],
+                         "hi": [round(rnd.uniform(0.4, 1), 2) if s else None for s in seen]})
+        x, ic, io = 100.0, [], []
+        for t in range(T):
+            x *= math.exp(rnd.gauss(0.008, 0.05))
+            ic.append(round(x, 2))
+            io.append(round(x * math.exp(rnd.gauss(0, 0.005)), 2))
+        P = {"dates": dates, "syms": syms, "index": {"c": ic, "o": io, "up": [rnd.randint(0, 1) for _ in range(T)]}}
+        fee = {"buy": rnd.uniform(0, 0.003), "sell": rnd.uniform(0, 0.003), "flat": rnd.choice([0, 0, 15.34])}
+        cap = 1e5 if fee["flat"] else 1.0
+        runs = []
+        for _ in range(4):
+            rule = {"votes": rnd.sample(["m12", "m6", "m3", "dip", "calm", "high"], rnd.randint(1, 4)), "n": rnd.randint(1, 20), "trend": rnd.random() < 0.4,
+                    "up": rnd.random() < 0.4, "regime": rnd.random() < 0.3, "size": rnd.choice(["equal", "calm"]), "keep": rnd.random() < 0.6, "cap": rnd.choice([0, 0, 1, 2]), "every": rnd.choice([1, 1, 3, 6, 12])}
+            r = p.run_rule(P, fee, rule, 13, T - 1, cap)
+            runs.append({"rule": rule, "months": [m[1] for m in r["months"]], "turnover": r["turnover"], "paid": r["paid"], "stats": p.stats(r)})
+        e = p.equal_weight(P, fee, 13, T - 1, cap)
+        out.append({"P": P, "fee": fee, "cap": cap, "runs": runs, "equal": [m[1] for m in e["months"]], "index": [m[1] for m in p.index_hold(P, 13, T - 1)["months"]]})
+    with open(os.path.join(ROOT, "webtests", "fixtures", "studio.json"), "w") as f:
+        json.dump(out, f)
+
+
 if __name__ == "__main__":
     main()
+    studio(60)

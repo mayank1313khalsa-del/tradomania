@@ -2,7 +2,7 @@
 // small print (where the data comes from, what the tools cannot do).
 import {t, add, LANGS} from '../core/i18n.js';
 import {settings, setSettings, store, on, LEVELS} from '../core/store.js';
-import {D} from '../core/data.js';
+import {D, education} from '../core/data.js';
 import {esc, download, clamp} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {seg, onSeg, toast, confirmBox} from '../ui/dom.js';
@@ -30,7 +30,6 @@ add({
   'st.cloud': ['Cloud account', 'क्लाउड खाता', 'Cloud account'],
   'st.cloudOff': ['Sign-in is not switched on for this site, so practice stays in this browser. When the site owner connects a Supabase project, you will be able to sign in here and keep the same paper accounts on every device, with orders checked by the server.', 'इस साइट पर साइन-इन चालू नहीं है, इसलिए अभ्यास इसी ब्राउज़र में रहता है। साइट मालिक के Supabase प्रोजेक्ट जोड़ने पर आप यहाँ साइन-इन कर हर डिवाइस पर वही पेपर खाते रख सकेंगे, और ऑर्डर सर्वर जाँचेगा।', 'Is site pe sign-in on nahi hai, isliye practice isi browser mein rehti hai. Site owner ke Supabase project jodne pe aap yahan sign-in karke har device pe wahi paper accounts rakh paoge, aur orders server check karega.'],
   'st.sources': ['Where the data comes from', 'डेटा कहाँ से आता है', 'Data kahan se aata hai'], 'st.limits': ['What Tradomania cannot do', 'Tradomania क्या नहीं कर सकता', 'Tradomania kya nahi kar sakta'],
-  'st.classic': ['Classic page', 'क्लासिक पेज', 'Classic page'], 'st.classicTxt': ['The original one-page desk is kept, unchanged, for anyone who prefers it.', 'मूल एक-पेज डेस्क बिना बदलाव के रखा गया है, जिसे पसंद हो उसके लिए।', 'Original one-page desk bina badlav ke rakha gaya hai, jise pasand ho uske liye.'],
   'st.about': ['About', 'परिचय', 'About'],
   'st.disclaimer': ['Tradomania is an educational tool. It is not investment advice and not a SEBI-registered investment adviser or research analyst. It never places real orders. Most people who day trade lose money; practise with paper money first and never trade money you cannot afford to lose.', 'Tradomania एक शैक्षिक साधन है। यह निवेश सलाह नहीं है और SEBI-पंजीकृत निवेश सलाहकार या रिसर्च एनालिस्ट नहीं है। यह कभी असली ऑर्डर नहीं लगाता। ज़्यादातर डे ट्रेडर पैसा खोते हैं; पहले नकली पैसे से अभ्यास करें और वह पैसा कभी ट्रेड न करें जिसे खोना आप सह न सकें।', 'Tradomania ek educational tool hai. Ye investment advice nahi hai aur SEBI-registered investment adviser ya research analyst nahi hai. Ye kabhi real orders nahi lagata. Zyadatar day traders paisa khote hain; pehle paper money se practice karo aur wo paisa kabhi trade mat karo jise khona aap seh nahi sakte.']
 });
@@ -54,6 +53,9 @@ const LIMITS = [
   'The ranking score orders ideas; it is not a probability of winning. Nothing here predicts prices or guarantees a profit or a maximum loss.',
   'Paper trading is long-only (no short selling, margin, options or leverage) and cannot place real orders.'
 ];
+
+const EDU_SOURCES = [['Indian share prices', 'Yahoo Finance (unofficial, free), always at least 30 days old here, by SEBI\'s rule for educational sites. Month-end history from 2012 for the 3D market and Bot Studio. Not for redistribution or commercial use.']];
+const EDU_LIMITS = ['Indian prices here end at least 30 days ago, and practice trading on listed Indian shares is off, because SEBI treats public paper trading on them as unlawful. Practice uses crypto and the demo market.'];
 
 export function render(v) {
   const s = settings();
@@ -85,10 +87,9 @@ export function render(v) {
       <div class="card"><h3>${icon('data')} ${esc(t('st.data'))}</h3><p class="small muted" id="datanote">${esc(t(PC.isCloud('india') ? 'st.dataNoteCloud' : 'st.dataNote', {kb}))}</p>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" id="exp">${icon('dl')}${esc(t('st.export'))}</button><label class="btn sm ghost" style="cursor:pointer">${icon('refresh')}${esc(t('st.import'))}<input type="file" id="imp" accept="application/json" hidden></label><button class="btn sm danger" id="wipe">${icon('trash')}${esc(t('st.wipe'))}</button></div>
         <div class="divider"></div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" id="onb">${esc(t('st.onb'))}</button><button class="btn sm ghost" id="tour">${esc(t('st.tour'))}</button></div></div>
-      <div class="card"><h3>${icon('book')} ${esc(t('st.sources'))}</h3><dl class="kv text">${SOURCES.map(([k, x]) => `<dt>${esc(k)}</dt><dd class="small">${esc(x)}</dd>`).join('')}</dl></div>
-      <div class="card"><h3>${icon('warn')} ${esc(t('st.limits'))}</h3><ul class="small muted" style="padding-left:18px;margin:0">${LIMITS.map(x => `<li style="margin-bottom:6px">${esc(x)}</li>`).join('')}</ul></div>
-      <div class="card"><h3>${icon('history')} ${esc(t('st.classic'))}</h3><p class="small muted">${esc(t('st.classicTxt'))}</p><a class="btn sm ghost" href="legacy/">${esc(t('st.classic'))} ${icon('right')}</a></div>
-      <div class="card"><h3>${icon('info')} ${esc(t('st.about'))}</h3><p class="small muted">Tradomania 3.0${D.engine ? ', engine run ' + esc(D.engine.built_ist) : ''}</p><p class="small">${esc(t('st.disclaimer'))}</p></div>
+      <div class="card"><h3>${icon('book')} ${esc(t('st.sources'))}</h3><dl class="kv text">${[...(education() ? EDU_SOURCES : SOURCES.slice(0, 1)), ...SOURCES.slice(1)].map(([k, x]) => `<dt>${esc(k)}</dt><dd class="small">${esc(x)}</dd>`).join('')}</dl></div>
+      <div class="card"><h3>${icon('warn')} ${esc(t('st.limits'))}</h3><ul class="small muted" style="padding-left:18px;margin:0">${[...(education() ? EDU_LIMITS : LIMITS.slice(0, 1)), ...LIMITS.slice(1)].map(x => `<li style="margin-bottom:6px">${esc(x)}</li>`).join('')}</ul></div>
+      <div class="card"><h3>${icon('info')} ${esc(t('st.about'))}</h3><p class="small muted">Tradomania 4.0${D.engine ? ', engine run ' + esc(D.engine.built_ist) : ''}</p><p class="small">${esc(t('st.disclaimer'))}</p></div>
     </div>
   </div>`;
   const $ = q => v.querySelector(q);

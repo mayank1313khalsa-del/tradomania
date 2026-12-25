@@ -1,28 +1,30 @@
 // Home: where the market is today, your practice wallet, and one clear next step.
 import {t, add, tri} from '../core/i18n.js';
 import {settings, setSettings, on, store} from '../core/store.js';
-import {D, quote, newestStockDay, engineAgeMs, feed, engineIdeas, ruleStatus} from '../core/data.js';
+import {D, quote, newestStockDay, engineAgeMs, feed, engineIdeas, ruleStatus, education} from '../core/data.js';
 import {nseStatus, fmtIST, fmtDateIST} from '../core/clock.js';
 import {esc, pct, cls, ago, money, num, fmtR} from '../core/util.js';
 import {icon} from '../ui/icons.js';
 import {animateNumbers, seg, onSeg, info, empty} from '../ui/dom.js';
 import {gaugeSVG, ringSVG, fillRings, sparkSVG} from '../ui/charts.js';
 import {symRow, onRowClick, bindLive, fmtMoney, quoteLabel, quoteDot} from '../ui/common.js';
-import {account, marksFor, dayKey, MARKETS} from '../core/paperctl.js';
+import {account, marksFor, dayKey, MARKETS, tradable} from '../core/paperctl.js';
 import * as P from '../core/paper.js';
 import {LESSONS, learnState} from '../content/lessons.js';
 import {summary as apSummary} from '../core/autopilot.js';
 import {mountStage} from '../ui/stage.js';
-import {loadFive} from '../core/five.js';
+import {mountCity} from '../ui/city.js';
+import {askReady, askButton, foresee, openAsk, mountForesee} from '../ui/askbar.js';
+import {loadFive, loadHistory} from '../core/five.js';
 import {levelCards} from '../main.js';
 
 add({
-  'h4.h1': ['See the market. Learn how it moves.', 'बाज़ार देखें। उसकी चाल समझें।', 'Market dekho. Uski chaal samjho.'],
-  'h4.say': ['Watch 87 stocks and coins sort themselves, see which five a rules-only bot ranks highest, and practise with virtual money.', '87 शेयर और कॉइन ख़ुद को छाँटते देखें, जानें नियमों पर चलने वाला बॉट किन पाँच को सबसे ऊपर रखता है, और वर्चुअल पैसे से अभ्यास करें।', '87 stocks aur coins ko khud sort hote dekho, jaano rules wala bot kin paanch ko sabse upar rakhta hai, aur virtual paise se practice karo.'],
+  'h4.h1': ['Fly through the market.|Ask it anything.', 'बाज़ार के बीच से उड़ें।|कुछ भी पूछें।', 'Market ke beech se udo.|Kuch bhi poocho.'],
+'h4.say': ['Every tower is a real Indian share, growing from 2012. Rewind a crash, ask what ₹10,000 became, or describe a bot and see if it would have worked.', 'हर टावर एक असली भारतीय शेयर है, जो 2012 से बढ़ रहा है। कोई गिरावट फिर देखें, पूछें कि ₹10,000 कितने हुए, या एक बॉट बताएँ और देखें कि वह चलता या नहीं।', 'Har tower ek asli Indian share hai, 2012 se badhta hua. Koi crash rewind karo, poocho ₹10,000 kitne hue, ya ek bot batao aur dekho wo chalta ya nahi.'],
   'h4.watch': ['Watch the site run itself', 'साइट को ख़ुद चलते देखें', 'Site ko khud chalte dekho'], 'h4.map': ['Open the stock map', 'शेयर मैप खोलें', 'Stock map kholo'],
   'h4.setup': ['Set your practice amount and language', 'अभ्यास राशि और भाषा चुनें', 'Practice amount aur language chuno'],
   'h4.three': ['Three steps to begin', 'शुरू करने के तीन कदम', 'Shuru karne ke teen steps'],
-  'h4.s1': ['Look around', 'देखें', 'Dekho'], 'h4.s1.s': ['Open the map and tap a tile you recognise.', 'मैप खोलें और किसी जानी-पहचानी टाइल पर टैप करें।', 'Map kholo aur kisi jaani-pehchaani tile pe tap karo.'],
+  'h4.s1': ['Look around', 'देखें', 'Dekho'], 'h4.s1.s': ['Open the 3D market and tap a tower you recognise.', '3D बाज़ार खोलें और किसी जाने-पहचाने टावर पर टैप करें।', '3D market kholo aur kisi jaane-pehchaane tower pe tap karo.'],
   'h4.s2': ['Learn one thing', 'एक बात सीखें', 'Ek cheez seekho'], 'h4.s2.s': ['A five-minute lesson, no jargon.', 'पाँच मिनट का पाठ, बिना कठिन शब्दों के।', 'Paanch minute ka lesson, bina mushkil shabdon ke.'],
   'h4.s3': ['Practise', 'अभ्यास करें', 'Practice karo'], 'h4.s3.s': ['Place a pretend trade with virtual money.', 'वर्चुअल पैसे से नकली ट्रेड लगाएँ।', 'Virtual paise se nakli trade lagao.'],
   'home.cta': ['Start an analysis', 'विश्लेषण शुरू करें', 'Analysis shuru karo'],
@@ -74,12 +76,19 @@ add({
 
 export function render(v) {
   const s = settings();
-  let market = s.homeMarket === 'crypto' ? 'crypto' : 'india';
+  let market = s.homeMarket === 'crypto' || !tradable('india') ? 'crypto' : 'india';
   const offs = [];
   let stage = null, dead = false;
-  v.innerHTML = `<section class="lead"><div><h1>${esc(t('h4.h1'))}</h1><p class="say">${esc(t('h4.say'))}</p><div class="row"><button type="button" class="btn sun" data-tour>${icon('play')}${esc(t('h4.watch'))}</button><a class="btn" href="#/map">${esc(t('h4.map'))}</a></div></div><div id="stagehost"></div></section><div id="homebody"></div>`;
+  v.innerHTML = `<section class="hero5"><div class="herotext"><h1>${t('h4.h1').split('|').map(x => `<span>${esc(x)}</span>`).join(' ')}</h1><p class="say">${esc(t('h4.say'))}</p>${askButton()}<div class="tries" id="heroq"></div><div class="row heroact"><button type="button" class="btn sun" data-tour>${icon('play')}${esc(t('h4.watch'))}</button><a class="btn" href="#/studio">${esc(t('nav.studio'))}</a></div></div><div id="stagehost" class="herocity"></div></section><section class="section" id="foresee"></section><div id="homebody"></div>`;
   const body = v.querySelector('#homebody'), host = v.querySelector('#stagehost');
-  loadFive().then(d => { if (!dead) stage = mountStage(host, d.markets.india, {onPick: () => { location.hash = '#/map'; }}); }).catch(() => host.remove());
+  const flat = () => loadFive().then(d => { if (!dead) stage = mountStage(host, d.markets.india, {onPick: () => { location.hash = '#/map'; }}); }).catch(() => host.remove());
+  loadHistory('india').then(h => {
+    if (dead) return;
+    try { stage = mountCity(host, h, {hero: true, onPick: r => openAsk({label: r.name, do: {kind: 'about', who: {sym: r.sym, market: 'india', name: r.name}}})}); } catch (e) { console.warn('3D is not available here:', e); stage = null; }
+    if (!stage) flat(); else host.addEventListener('citylost', flat, {once: true});
+  }).catch(flat);
+  askReady().then(() => { if (dead) return; const q = foresee(3), el = v.querySelector('#heroq'); el.innerHTML = q.map((x, i) => `<button type="button" class="chipbtn" data-hq="${i}">${esc(x.label)}</button>`).join(''); el.addEventListener('click', e => { const b = e.target.closest('[data-hq]'); if (b) { const x = q[+b.dataset.hq]; x.do.kind === 'nav' ? location.hash = '#/' + x.do.to : openAsk(x); } }); }).catch(() => {});
+  mountForesee(v.querySelector('#foresee'));
   body.addEventListener('click', e => { if (e.target.closest('[data-setup]')) import('./onboarding.js').then(m => m.start()); });
   const draw = () => {
     const now = new Date(), st = nseStatus(now, newestStockDay() || null);
@@ -89,14 +98,14 @@ export function render(v) {
     <section class="section" id="levels"><div class="row between" style="margin-bottom:12px"><h2 style="margin:0">${esc(t('lv.title'))}</h2><button type="button" class="linkbtn" data-setup>${icon('settings')}${esc(t('h4.setup'))}</button></div>${levelCards(settings().onboarded ? lv : '')}</section>
     ${lv === 'beginner' ? `<section class="section"><h2>${esc(t('h4.three'))}</h2><div class="steps3">${st1('data', 'h4.s1', '#/map')}${st1('learn', 'h4.s2', '#/learn')}${st1('trade', 'h4.s3', '#/trade')}</div></section>
       <div class="grid g2 section">${learnCard()}${walletCard(market)}</div>` : `
-    <section class="section"><div class="row between" style="margin-bottom:12px"><div class="row small muted" style="gap:14px" id="clockrow">${clockRow(st, age)}</div>${seg('hm', [['india', esc(t('market.india'))], ['crypto', esc(t('market.crypto'))]], market)}</div>
+    <section class="section"><div class="row between" style="margin-bottom:12px"><div class="row small muted" style="gap:14px" id="clockrow">${clockRow(st, age)}</div>${tradable('india') ? seg('hm', [['india', esc(t('market.india'))], ['crypto', esc(t('market.crypto'))]], market) : ''}</div>
       ${!D.engine ? `<div class="banner risk">${icon('warn')}<div>${esc(t('home.noData'))}</div></div>` : age > 3 * 3600e3 && st.open ? `<div class="banner warn">${icon('clock')}<div>${esc(t('home.dataStale', {ago: ago(age, t)}))}</div></div>` : ''}
       ${nextCard(market)}</section>
     <div class="grid g2" style="margin-top:16px">${walletCard(market)}${lv === 'elite' ? pilotCard() : learnCard()}</div>
     ${opportunities(market)}
     <div class="grid g2 section">${overviewCard(market)}${moodCard(market)}</div>
     ${lv === 'elite' ? `<div class="grid g2" style="margin-top:16px">${learnCard()}${engineCard()}</div>` : ''}`}
-    <p class="footnote">${esc(t('c.notAdvice'))} ${esc(t('data.delayedNote'))}</p>`;
+    <p class="footnote">${esc(t('c.notAdvice'))} ${esc(t(education() ? 'data.eduNote' : 'data.delayedNote'))}</p>`;
     animateNumbers(v); fillRings(v);
     onRowClick(v, sym => location.hash = '#/discover/' + encodeURIComponent(sym));
   };
@@ -117,7 +126,7 @@ function clockRow(st, age) {
   const live = feed.state === 'live' || feed.state === 'rest';
   return `${nse}<span class="row" style="gap:6px">${icon('clock', '')}${esc(fmtIST(new Date()))} IST</span>
     <span class="row" style="gap:6px"><span class="dot ${live ? 'cy' : ''}"></span>${esc(t(live ? 'status.cryptoLive' : 'status.cryptoDelayed'))}</span>
-    ${D.engine ? `<span>${esc(t('data.stocksUpdated', {ago: ago(age, t)}))}</span>` : ''}`;
+    ${D.engine && !education() ? `<span>${esc(t('data.stocksUpdated', {ago: ago(age, t)}))}</span>` : ''}`;
 }
 function walletCard(market) {
   const acc = account(market), mk = marksFor(acc), eq = P.equity(acc, mk), k = dayKey(market);

@@ -6,7 +6,7 @@
 // goes to it, and its copy replaces the local one. The demo market always stays in the browser.
 import * as P from './paper.js';
 import {store, withLock, on, emit, settings} from './store.js';
-import {D, quote, onQuote, getBars, binanceDays, newestStockDay, findSym} from './data.js';
+import {D, quote, onQuote, getBars, binanceDays, newestStockDay, findSym, education} from './data.js';
 import {nseStatus, cryptoStatus, istParts, utcParts} from './clock.js';
 import {defaultRules} from './fin.js';
 import {uid} from './util.js';
@@ -14,6 +14,8 @@ import {uid} from './util.js';
 const KEY = 'paper';
 let A = null;
 export const MARKETS = ['india', 'crypto', 'demo'];
+/** NSE practice trading is off on an education site: SEBI treats paper trading on listed shares as unlawful there. */
+export const tradable = m => !(m === 'india' && education());
 function load() {
   const s = store.get(KEY, null);
   if (s && s.india && s.crypto && s.demo) return s;
@@ -27,6 +29,7 @@ export function useCloud(r, docs) { remote = r; C = {...docs}; emit('paper:chang
 export function leaveCloud() { remote = null; C = null; emit('paper:changed', null); }
 export function setCloudDoc(market, doc) { if (!C || !doc || !(market in C)) return; C = {...C, [market]: doc}; emit('paper:changed', market); }
 async function cloudCall(market, op, args) {
+  if (op !== 'sync' && !tradable(market)) return {acc: account(market), error: 'education', events: []};
   let r;
   try { r = await remote.call(market, op, args); } catch (e) { return {acc: account(market), error: 'network', events: []}; }
   if (r.acc) setCloudDoc(market, r.acc);
@@ -54,6 +57,7 @@ export function ctxFor(market, sym, extra = {}) {
 }
 /** Run fn(acc) -> {acc, ...} under the cross-tab lock, against the newest saved copy. */
 export async function act(market, fn) {
+  if (!tradable(market)) return {acc: account(market), error: 'education', events: []};
   if (isCloud(market)) return {acc: account(market), error: 'cloud', events: []};   // the server's account: use cloudCall
   return withLock('paper', async () => {
     const fresh = store.get(KEY, null); if (fresh && fresh.india) A = fresh; else accounts();
@@ -151,7 +155,7 @@ async function clock() {
 /** NSE: replay the 5-minute bars each new snapshot brings, so a stop or target touched between
     two snapshots is not missed. Only complete bars (ending before the snapshot was built) count. */
 async function settleIndia() {
-  if (isCloud('india')) return;   // the server's price worker replays the bars
+  if (isCloud('india') || !tradable('india')) return;   // the server's price worker replays the bars
   const acc = account('india');
   const syms = [...new Set([...Object.keys(acc.positions), ...acc.orders.filter(o => o.status === 'open' || o.status === 'partial').map(o => o.sym)])];
   if (!syms.length || !D.engine) return;

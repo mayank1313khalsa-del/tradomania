@@ -1,29 +1,31 @@
 #!/usr/bin/env python3
-"""Tradomania Five: a slow, rules-only committee bot, and its honest test.
+"""Tradomania Five: a slow, rules-only bot that re-picks its own rules every year, and its honest test.
 
   python3 scripts/five.py              # fetch long daily history, test, write site/data/five.json
   python3 scripts/five.py --if-older 72000
 
-What it does: once a month it ranks the universe with a small committee of published ideas, lets a
-market-regime check and a trend check veto, and holds at most five names until the next month.
-Nothing is copied from another project's code. The ideas and where they come from are in
-docs/4.0/BOTS.md.
+What it does. FAMILY is a fixed list of 192 simple monthly rules (scripts/panel.py explains one). Every
+December the bot scores each rule on all the history up to that day, after charges, keeps the best tenth,
+and for the next year holds the average of what those rules would hold. The five names with the largest
+share are the "top five". Nothing is copied from another project; docs/4.0/BOTS.md says where ideas came from.
 
-How it is tested (all fixed before the test period was looked at):
+How it is tested:
+  - walk-forward: each year is traded only with rules chosen on the years before it;
   - decisions use closes up to the last session of the month; fills are at the next session's open;
   - every fill pays NSE delivery charges (or the crypto fee) plus spread and slippage;
-  - the variants compete on the DESIGN period only; the winner is then run once on the later TEST
-    period, and that is the number the site shows;
   - it is compared with buy-and-hold of the index, with an equal-weight basket of the same universe,
-    and with random five-name portfolios under the same rules. The last two share this universe's
-    survivorship bias (today's large names, looked at backwards), so beating the index alone proves
-    nothing: the bot has to beat them;
-  - a stationary bootstrap of the monthly difference against the equal-weight basket gives an
-    interval. "edge" is only true when that interval is above zero.
+    and with random portfolios under the same rules. The last two share this universe's survivorship
+    bias (today's large names, looked at backwards), so beating the index alone proves nothing;
+  - a stationary bootstrap of the monthly difference against the equal-weight basket gives an interval.
+    "edge" is only true when that interval is above zero and 95% of random portfolios are beaten.
+
+Indian prices from the last LAG_DAYS days are dropped before anything is computed, so no published
+file can hold them (docs/4.0/SEBI.md).
 """
 import argparse
 import concurrent.futures
 import datetime as dt
+import itertools
 import json
 import math
 import os
@@ -33,35 +35,33 @@ import time
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import panel as P  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "site", "data", "five.json")
-KEPT = os.path.join(ROOT, "state", "five.json")       # kept between scheduled runs on the state branch
+OUT = os.path.join(ROOT, "site", "data")
+HIST = "history-%s.json"                                # the monthly panel, for the 3D market and the Bot Studio
+STATE = os.path.join(ROOT, "state")                     # kept between scheduled runs on the state branch
 CACHE = os.environ.get("TM_FIVE_CACHE")
-VERSION = "five-4.0.0"
+VERSION = "five-5.0.0"
 CAPITAL = {"india": 100000.0, "crypto": 1000.0}
 TOP = 5
-# Names of listed shares are published only as they stood at least this many days ago (SEBI circular of
-# 8 May 2026, "Norms for sharing and usage of price data for educational purposes"; docs/4.0/SEBI.md).
-# The current list is never written to the public file.
+# Prices of listed shares are used only when at least this many days old (SEBI circular of 8 May 2026,
+# "Norms for sharing and usage of price data for educational purposes"; docs/4.0/SEBI.md).
 LAG_DAYS = {"india": int(os.environ.get("TM_FIVE_LAG_DAYS", "31")), "crypto": 0}
 SEED = 19
-RANDOM_RUNS = 500
+RANDOM_RUNS = 300
 BOOT = 4000
-# first month of the TEST period; everything before it is the design period
-SPLIT = {"india": "2020-01", "crypto": "2023-01"}
+MIN_MONTHS = 36                                         # history a rule needs before it can be chosen
 INDEX = {"india": "^NSEI", "crypto": "BTC-USD"}
 # one-way cost as a fraction of the traded value (scripts/quant.py: delivery charges, 10 bps spread+slippage)
 BUY = {"india": 0.001 + 0.00015 + (0.0000297 + 0.000001) * 1.18 + 0.0010, "crypto": 0.001 + 0.0010}
 SELL = {"india": 0.001 + (0.0000297 + 0.000001) * 1.18 + 0.0010, "crypto": 0.001 + 0.0010}
 SELL_FLAT = {"india": 13.0 * 1.18, "crypto": 0.0}      # depository charge per name sold
-# the variants that compete on the design period: (momentum weights, trend veto, regime veto, sizing)
-VARIANTS = {
-    "momentum": {"votes": ("mom12", "mom6"), "trend": False, "regime": False, "size": "equal"},
-    "momentum_trend": {"votes": ("mom12", "mom6"), "trend": True, "regime": False, "size": "equal"},
-    "committee": {"votes": ("mom12", "mom6", "calm", "near_high"), "trend": True, "regime": False, "size": "equal"},
-    "committee_regime": {"votes": ("mom12", "mom6", "calm", "near_high"), "trend": True, "regime": True, "size": "equal"},
-    "committee_regime_risk": {"votes": ("mom12", "mom6", "calm", "near_high"), "trend": True, "regime": True, "size": "invvol"},
-}
+_VOTES = (["m12"], ["m6"], ["m12", "m6"], ["m12", "m6", "m3"], ["m12", "m6", "calm"], ["m12", "m6", "high"])
+FAMILY = [{"votes": v, "n": n, "trend": t, "up": 1, "regime": g, "size": z, "keep": k, "cap": 0, "every": 1}
+          for v, n, t, g, z, k in itertools.product(_VOTES, (5, 10), (0, 1), (0, 1), ("equal", "calm"), (0, 1))]
+KEEP_RULES = len(FAMILY) // 10
 
 
 def yahoo(sym):
@@ -121,147 +121,17 @@ def features(rows, i):
             "near_high": c[-1] / max(c), "above200": c[-1] > sum(c[-200:]) / 200, "ret1m": c[-1] / c[-22] - 1}
 
 
-def ranks(vals):
-    """Average percentile rank (0..1) of each key's value."""
-    ks = sorted(vals, key=lambda k: (vals[k], k))
-    n = max(1, len(ks) - 1)
-    return {k: i / n for i, k in enumerate(ks)}
+def month_ends(dates):
+    """The last session of every month that is followed by another session."""
+    return [dates[i] for i in range(len(dates) - 1) if dates[i][:7] != dates[i + 1][:7]]
 
 
-def committee(feats, votes):
-    rk = {v: ranks({s: f[v] for s, f in feats.items()}) for v in votes}
-    return {s: {"score": sum(rk[v][s] for v in votes) / len(votes), "votes": {v: rk[v][s] for v in votes}} for s in feats}
+def lag_limit(market, now=None):
+    return ((now or dt.datetime.now(dt.timezone.utc)) - dt.timedelta(days=LAG_DAYS[market])).strftime("%Y-%m-%d")
 
 
-def regime_ok(index_rows, pos, d):
-    i = pos.get(d)
-    if i is None or i < 200:
-        return True
-    c = [r[2] for r in index_rows[i - 199:i + 1]]
-    return c[-1] > sum(c) / 200
-
-
-def choose(feats, var, reg, rng=None):
-    """{sym: weight}; weights sum to at most 1, the rest is cash."""
-    if var["regime"] and not reg:
-        return {}
-    if rng is not None:
-        pool = [s for s in sorted(feats) if not var["trend"] or feats[s]["above200"]]
-        pick = rng.sample(pool, min(TOP, len(pool)))
-    else:
-        sc = committee(feats, var["votes"])
-        order = sorted(sc, key=lambda s: (-sc[s]["score"], s))
-        pick = [s for s in order if (not var["trend"] or feats[s]["above200"]) and feats[s]["mom12"] > 0][:TOP]
-    if not pick:
-        return {}
-    if var["size"] == "invvol":
-        inv = {s: 1 / max(0.05, feats[s]["vol"]) for s in pick}
-        t = sum(inv.values())
-        w = {s: min(0.35, inv[s] / t) for s in pick}
-    else:
-        w = {s: 1.0 / TOP for s in pick}
-    return {s: w[s] * min(1.0, len(pick) / TOP) if var["size"] == "invvol" else w[s] for s in w}
-
-
-class Market:
-    def __init__(self, market, data, index):
-        self.market, self.data, self.index = market, data, index
-        self.pos = {s: {r[0]: i for i, r in enumerate(rows)} for s, rows in data.items()}
-        self.ipos = {r[0]: i for i, r in enumerate(index)}
-        dates = [r[0] for r in index]
-        self.dates = dates
-        self.decide = [dates[i] for i in range(len(dates) - 1) if dates[i][:7] != dates[i + 1][:7]]
-        self.fcache = {}
-
-    def feats(self, d):
-        if d not in self.fcache:
-            out = {}
-            for s, rows in self.data.items():
-                i = self.pos[s].get(d)
-                f = features(rows, i) if i is not None else None
-                if f:
-                    out[s] = f
-            self.fcache[d] = out
-        return self.fcache[d]
-
-    def next_open(self, s, d):
-        i = self.pos[s].get(d)
-        if i is None or i + 1 >= len(self.data[s]):
-            return None
-        return self.data[s][i + 1][1]
-
-    def run(self, weights_fn, first, last=None, cost=True):
-        """Monthly returns {month: r}: weights decided on the last close of a month, traded at the
-        next open, held to the next decision's next open. Weights drift between rebalances."""
-        eq, hold, months, curve, turnover = CAPITAL[self.market], {}, [], [], 0.0
-        ds = [d for d in self.decide if d[:7] >= first and (last is None or d[:7] <= last)]
-        prev_px, eq0, cash = {}, eq, 0.0
-        for n, d in enumerate(ds):
-            if n:                                                   # value the holdings at today's trade price
-                val = 0.0
-                for s, v in hold.items():
-                    p = self.next_open(s, d) or prev_px[s]          # a missing bar: held at its last price
-                    val += v * p / prev_px[s]
-                    hold[s] = v * p / prev_px[s]
-                new_eq = val + cash
-                months.append((d[:7], new_eq / eq0 - 1))
-                eq = new_eq
-            curve.append((d, eq))
-            if n == len(ds) - 1:
-                break
-            f = self.feats(d)
-            f = {s: x for s, x in f.items() if self.next_open(s, d)}
-            w = weights_fn(d, f)
-            eq0 = eq
-            c = 0.0
-            for s in set(hold) | set(w):
-                delta = w.get(s, 0) * eq - hold.get(s, 0)
-                if delta > 0:
-                    c += delta * BUY[self.market]
-                elif delta < 0:
-                    c += -delta * SELL[self.market] + SELL_FLAT[self.market]
-                turnover += abs(delta) / eq
-            if not cost:
-                c = 0.0
-            hold = {s: w[s] * (eq - c) for s in w}
-            cash = eq - c - sum(hold.values())
-            prev_px = {s: self.next_open(s, d) for s in w}
-        return {"months": months, "curve": curve, "turnover": turnover / max(1, len(months)) * 12}
-
-    def variant(self, name, first, last=None, cost=True):
-        var = VARIANTS[name]
-        return self.run(lambda d, f: choose(f, var, regime_ok(self.index, self.ipos, d)), first, last, cost)
-
-    def equal_weight(self, first, last=None):
-        return self.run(lambda d, f: {s: 1 / len(f) for s in f} if f else {}, first, last)
-
-    def rand(self, name, first, seed, last=None):
-        rng, var = random.Random(seed), VARIANTS[name]
-        return self.run(lambda d, f: choose(f, var, regime_ok(self.index, self.ipos, d), rng), first, last)
-
-    def index_hold(self, first, last=None):
-        ds = [d for d in self.decide if d[:7] >= first and (last is None or d[:7] <= last)]
-        px = [self.index[self.ipos[d] + 1][1] for d in ds]
-        cap = CAPITAL[self.market]
-        return {"months": [(ds[i][:7], px[i] / px[i - 1] - 1) for i in range(1, len(ds))],
-                "curve": [(d, cap * p / px[0]) for d, p in zip(ds, px)], "turnover": 0.0}
-
-
-def stats(run):
-    r = [x for _, x in run["months"]]
-    if len(r) < 6:
-        return {"n": len(r)}
-    eq = peak = 1.0
-    dd = 0.0
-    for x in r:
-        eq *= 1 + x
-        peak = max(peak, eq)
-        dd = max(dd, 1 - eq / peak)
-    m = sum(r) / len(r)
-    sd = math.sqrt(sum((x - m) ** 2 for x in r) / (len(r) - 1))
-    return {"n": len(r), "total": eq - 1, "cagr": eq ** (12 / len(r)) - 1, "vol": sd * math.sqrt(12),
-            "sharpe0": m / sd * math.sqrt(12) if sd else 0.0, "max_dd": dd, "worst": min(r), "best": max(r),
-            "win_months": sum(1 for x in r if x > 0) / len(r), "turnover": run["turnover"]}
+def cut(rows, limit):
+    return [r for r in rows if r[0] <= limit]
 
 
 def boot_diff(a, b, seed=SEED, n=BOOT, block=4.0):
@@ -281,117 +151,172 @@ def boot_diff(a, b, seed=SEED, n=BOOT, block=4.0):
             "p": (1 + sum(1 for m in means if m <= 0)) / (n + 1), "n": N}
 
 
-def research(market, M, names, sectors):
-    split = SPLIT[market]
-    first = next(d[:7] for d in M.decide if len(M.feats(d)) >= 8 and M.ipos[d] >= 200)
-    before = max(d[:7] for d in M.decide if d[:7] < split)
-    design = {}
-    for v in VARIANTS:
-        design[v] = stats(M.variant(v, first, before))
-    best = max(design, key=lambda v: (design[v]["sharpe0"], v))
-    runs = {"bot": M.variant(best, before), "equal": M.equal_weight(before), "index": M.index_hold(before)}
-    test = {k: stats(r) for k, r in runs.items()}
-    rnd = sorted(stats(M.rand(best, before, SEED + i))["cagr"] for i in range(RANDOM_RUNS))
+def sharpe(x):
+    m = sum(x) / len(x)
+    sd = math.sqrt(sum((a - m) ** 2 for a in x) / (len(x) - 1))
+    return m / sd if sd else -9.0
+
+
+def choose_rules(returns, k):
+    """Indexes of the best tenth of FAMILY on each rule's first k months."""
+    return sorted(range(len(returns)), key=lambda i: (-sharpe(returns[i][:k]), i))[:KEEP_RULES]
+
+
+def blend(pn, t, rules, held=(), order=None):
+    w = {}
+    for r in rules:
+        for i, x in P.pick(pn, t, r, held, order).items():
+            w[i] = w.get(i, 0.0) + x / len(rules)
+    return w
+
+
+def walk_forward(pn, fee, cap):
+    """The adaptive bot. Returns (start, {t: rules}, run). The rules in force at t were chosen on
+    monthly returns that had ended before the December decision they date from."""
+    T = len(pn["dates"]) - 1
+    first = next(t for t in range(T) if len(P.eligible(pn, t)) >= 8)
+    returns = [[x for _, x in P.run_rule(pn, fee, r, first, T, cap)["months"]] for r in FAMILY]
+    start = next(t for t in range(first + MIN_MONTHS, T) if pn["dates"][t][5:7] == "12")
+    rules, cur = {}, None
+    for t in range(start, T + 1):
+        if t == start or pn["dates"][t][5:7] == "12":
+            cur = [FAMILY[i] for i in choose_rules(returns, t - first - 1)]
+        rules[t] = cur
+    return start, rules, P.simulate(pn, fee, lambda t, held: blend(pn, t, rules[t], held), start, T, cap)
+
+
+def share(rules, f):
+    return round(sum(1 for r in rules if f(r)) / len(rules), 3)
+
+
+def research(market, pn):
+    fee = {"buy": BUY[market], "sell": SELL[market], "flat": SELL_FLAT[market]}
+    cap, T = CAPITAL[market], len(pn["dates"]) - 1
+    start, rules, bot = walk_forward(pn, fee, cap)
+    runs = {"bot": bot, "equal": P.equal_weight(pn, fee, start, T, cap), "index": P.index_hold(pn, start, T, cap)}
+    test = {k: P.stats(r) for k, r in runs.items()}
+    rnd = []
+    for n in range(RANDOM_RUNS):                         # same filters and sizes, names in random order
+        rng, ids = random.Random(SEED + n), list(range(len(pn["syms"])))
+        one = {}
+
+        def w(t, held, rng=rng, ids=ids, one=one):
+            y = id(rules[t])
+            one.setdefault(y, rng.choice(rules[t]))
+            rng.shuffle(ids)
+            return P.pick(pn, t, one[y], held, list(ids))
+        rnd.append(P.stats(P.simulate(pn, fee, w, start, T, cap))["cagr"])
+    rnd.sort()
     beat = sum(1 for x in rnd if x < test["bot"]["cagr"]) / len(rnd)
-    d_eq = boot_diff(runs["bot"]["months"], runs["equal"]["months"])
-    d_ix = boot_diff(runs["bot"]["months"], runs["index"]["months"])
-    edge = d_eq["lo"] > 0 and beat >= 0.95
-    asof, picks, reg, rows = today(M, best, names, sectors)
-    return {"market": market, "variant": best, "rules": VARIANTS[best], "design": {"from": first, "to": before, "stats": design},
-            "test": {"from": split, "to": runs["bot"]["months"][-1][0], "stats": test, "vs_equal": d_eq, "vs_index": d_ix,
-                     "random": {"runs": len(rnd), "median": rnd[len(rnd) // 2], "p95": rnd[int(0.95 * len(rnd)) - 1], "beats": beat}},
-            "curves": {k: [[d, round(v, 2)] for d, v in r["curve"]] for k, r in runs.items()},
-            "edge": edge, "universe": len(M.data), "asof": asof, "lag_days": LAG_DAYS[market], "map": rows, "regime_up": reg, "five": picks}
-
-
-def lagged(dates, market, now=None):
-    """The newest of `dates` that is at least LAG_DAYS old."""
-    lim = ((now or dt.datetime.now(dt.timezone.utc)) - dt.timedelta(days=LAG_DAYS[market])).strftime("%Y-%m-%d")
-    old = [d for d in dates if d <= lim]
-    return old[-1]
-
-
-def today(M, name, names, sectors):
-    """The committee's list at the newest month-end decision that may be published, each member's
-    vote, and the whole universe on the same day for the stock map."""
-    var, d = VARIANTS[name], lagged(M.decide, M.market)
-    f = M.feats(d)
-    sc = committee(f, var["votes"])
-    reg = regime_ok(M.index, M.ipos, d)
-    w = choose(f, var, reg)
-    order = sorted((s for s in sc if (not var["trend"] or f[s]["above200"]) and f[s]["mom12"] > 0), key=lambda s: (-sc[s]["score"], s))[:TOP]
-    five = [{"sym": s, "name": names[s], "sector": sectors[s], "score": round(sc[s]["score"], 3), "votes": {k: round(v, 3) for k, v in sc[s]["votes"].items()},
-             "mom12": round(f[s]["mom12"], 4), "mom6": round(f[s]["mom6"], 4), "vol": round(f[s]["vol"], 4),
-             "near_high": round(f[s]["near_high"], 4), "above200": f[s]["above200"], "weight": round(w.get(s, 0), 4)} for s in order]
+    d_eq, d_ix = boot_diff(bot["months"], runs["equal"]["months"]), boot_diff(bot["months"], runs["index"]["months"])
+    now, held = rules[T], tuple(i for i in blend(pn, T - 1, rules[T - 1]))
+    w = blend(pn, T, now, held)
+    sc = {}
+    ids = P.eligible(pn, T)
+    for r in now:
+        for i, x in P.scores(pn, T, ids, r["votes"]).items():
+            sc[i] = sc.get(i, 0.0) + x / len(now)
+    top = sorted(w, key=lambda i: (-w[i], -sc[i], i))[:TOP]
+    rk = {v: P.scores(pn, T, ids, [v]) for v in ("m12", "m6", "calm")}
+    five = [{"sym": pn["syms"][i]["sym"], "name": pn["syms"][i]["name"], "sector": pn["syms"][i]["sector"], "score": round(sc[i], 3), "weight": round(w[i], 4),
+             "votes": {v: round(rk[v][i], 3) for v in rk}, "m12": round(P.change(pn["syms"][i], T, "m12"), 4), "m6": round(P.change(pn["syms"][i], T, "m6"), 4),
+             "vol": pn["syms"][i]["vol"][T]} for i in top]
     rows = []
-    for s, data in M.data.items():
-        i = M.pos[s].get(d)
-        if i is None or i < 126:
+    for i, r in enumerate(pn["syms"]):
+        c = r["c"]
+        if not c[T] or not c[T - 6]:
             continue
-        c = lambda k: data[i][2] / data[i - k][2] - 1
-        tv = sorted(r[3] for r in data[i - 59:i + 1])[30]
-        rows.append({"sym": s, "name": names[s], "sector": sectors[s], "r1": round(c(21), 4), "r6": round(c(126), 4),
-                     "r12": round(c(252), 4) if i >= 252 else None, "tv": round(tv), "score": round(sc[s]["score"], 3) if s in sc else None})
+        rows.append({"sym": r["sym"], "name": r["name"], "sector": r["sector"], "r1": round(c[T] / c[T - 1] - 1, 4) if c[T - 1] else None, "r6": round(c[T] / c[T - 6] - 1, 4),
+                     "r12": round(c[T] / c[T - 12] - 1, 4) if c[T - 12] else None, "tv": r["tv"][T], "score": round(sc[i], 3) if i in sc else None})
     rows.sort(key=lambda r: (-(r["score"] if r["score"] is not None else -1), r["sym"]))
-    return d, five, reg, rows
+    doc = {"market": market, "bot": "adaptive", "family": len(FAMILY), "kept": KEEP_RULES,
+           "rules_now": {"six": share(now, lambda r: "m6" in r["votes"]), "twelve": share(now, lambda r: "m12" in r["votes"]), "calm_vote": share(now, lambda r: "calm" in r["votes"]),
+                         "ten": share(now, lambda r: r["n"] == 10), "trend": share(now, lambda r: r["trend"]), "regime": share(now, lambda r: r["regime"]),
+                         "calm_size": share(now, lambda r: r["size"] == "calm"), "keep": share(now, lambda r: r["keep"])},
+           "test": {"from": pn["dates"][start], "to": pn["dates"][T], "stats": test, "vs_equal": d_eq, "vs_index": d_ix,
+                    "random": {"runs": len(rnd), "median": rnd[len(rnd) // 2], "p95": rnd[int(0.95 * len(rnd)) - 1], "beats": beat}},
+           "curves": {k: [[d, round(v, 2)] for d, v in r["curve"]] for k, r in runs.items()},
+           "edge": d_eq["lo"] > 0 and beat >= 0.95, "universe": len(pn["syms"]), "asof": pn["dates"][T], "lag_days": LAG_DAYS[market],
+           "invested": round(sum(w.values()), 3), "regime_up": bool(pn["index"]["up"][T]), "map": rows, "five": five}
+    # what the 3D market lights up: the largest holdings after each decision of the test, then today's five
+    hist = {"version": VERSION, "market": market, "lag_days": LAG_DAYS[market], "capital": cap, "fee": fee, "bot": {"start": start, "top": [h[:TOP] for h in bot["held"]] + [top]}}
+    hist.update(pn)
+    return doc, hist
 
 
-def write(doc):
-    for fn in (OUT, KEPT):
-        if fn == KEPT and not os.path.isdir(os.path.dirname(KEPT)):
+def load(name):
+    for d in (OUT, STATE):
+        try:
+            yield json.load(open(os.path.join(d, name)))
+        except (OSError, ValueError):
             continue
-        os.makedirs(os.path.dirname(fn), exist_ok=True)
+
+
+def write(name, doc):
+    for d in (OUT, STATE):
+        if d == STATE and not os.path.isdir(d):
+            continue
+        os.makedirs(d, exist_ok=True)
+        fn = os.path.join(d, name)
         with open(fn + ".tmp", "w") as fh:
             json.dump(doc, fh, separators=(",", ":"))
         os.replace(fn + ".tmp", fn)
+
+
+def fresh(age):
+    """Copies the kept files into place and says True when all of them are this version and young enough."""
+    names = ["five.json"] + [HIST % m for m in CAPITAL]
+    docs = {n: next((x for x in load(n) if x.get("version") == VERSION and time.time() - x.get("built_at", 0) < age), None) for n in names}
+    if not all(docs.values()):
+        return False
+    for n, x in docs.items():
+        write(n, x)
+    print("five.json is %.1f hours old: kept" % ((time.time() - docs["five.json"]["built_at"]) / 3600))
+    return True
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--if-older", type=int, default=0)
     a = ap.parse_args()
-    if a.if_older:
-        for fn in (OUT, KEPT):
-            try:
-                doc = json.load(open(fn))
-                fresh = doc["version"] == VERSION and time.time() - doc["built_at"] < a.if_older
-            except (OSError, ValueError, KeyError):
-                continue
-            if fresh:
-                write(doc)
-                print("five.json is %.1f hours old: kept" % ((time.time() - doc["built_at"]) / 3600))
-                return
+    if a.if_older and fresh(a.if_older):
+        return
     uni = json.load(open(os.path.join(ROOT, "scripts", "universe.json")))
-    doc = {"version": VERSION, "built_at": int(time.time()), "markets": {}}
-    for market in ("india", "crypto"):
+    built = int(time.time())
+    doc, hists = {"version": VERSION, "built_at": built, "markets": {}}, {}
+    for market in CAPITAL:
         items = uni["stocks"] if market == "india" else uni["crypto"]
-        data, names, sectors, failed = {}, {}, {}, []
-        ysym = lambda it: it.get("yahoo") or (it["sym"] + (".NS" if market == "india" else "-USD"))
+        data, meta, failed, limit = {}, {}, [], lag_limit(market)
+
+        def ysym(it):
+            return it.get("yahoo") or (it["sym"] + (".NS" if market == "india" else "-USD"))
         with concurrent.futures.ThreadPoolExecutor(8) as ex:
             jobs = [(it, ex.submit(yahoo, ysym(it))) for it in items]
         for it, job in jobs:
             try:
-                data[it["sym"]] = clean(job.result(), 0.6 if market == "india" else 3.0)
+                data[it["sym"]] = cut(clean(job.result(), 0.6 if market == "india" else 3.0), limit)
             except Exception as e:                   # noqa: BLE001 - counted below
                 failed.append(it["sym"])
                 print("skip", it["sym"], e, file=sys.stderr)
                 continue
-            names[it["sym"]], sectors[it["sym"]] = it["name"], it.get("sector", "Crypto")
+            meta[it["sym"]] = (it["name"], it.get("sector", "Crypto"))
         if len(data) < 0.8 * len(items):
             raise SystemExit("too many symbols failed: %s" % failed)
-        res = research(market, Market(market, data, yahoo(INDEX[market])), names, sectors)
-        res["failed"] = failed
-        doc["markets"][market] = res
-    write(doc)
+        index = cut(yahoo(INDEX[market]), limit)
+        decide = [d for d in month_ends([r[0] for r in index]) if d >= index[200][0]]
+        res, hist = research(market, P.build(data, index, decide, meta, features))
+        res["failed"], hist["built_at"] = failed, built
+        doc["markets"][market], hists[market] = res, hist
+    for m, h in hists.items():
+        write(HIST % m, h)
+    write("five.json", doc)
     for m, r in doc["markets"].items():
         t = r["test"]
-        print(m, r["variant"], "edge" if r["edge"] else "no proven edge")
-        for v, s in r["design"]["stats"].items():
-            print("  design %-22s cagr %6.1f%% sharpe %.2f dd %.0f%%" % (v, 100 * s["cagr"], s["sharpe0"], 100 * s["max_dd"]))
-        for k, s in t["stats"].items():
-            print("  test   %-22s cagr %6.1f%% sharpe %.2f dd %.0f%% n %d" % (k, 100 * s["cagr"], s["sharpe0"], 100 * s["max_dd"], s["n"]))
+        print(m, "edge" if r["edge"] else "no proven edge", t["from"], t["to"], r["rules_now"])
+        for k, x in t["stats"].items():
+            print("  %-6s cagr %6.1f%% sharpe %.2f dd %.0f%% n %d turnover %.1f" % (k, 100 * x["cagr"], x["sharpe0"], 100 * x["max_dd"], x["n"], x["turnover"]))
         print("  vs equal", t["vs_equal"], "\n  vs index", t["vs_index"], "\n  random", t["random"])
-        print("  five", r["asof"], r["regime_up"], [p["sym"] for p in r["five"]])
+        print("  five", r["asof"], r["invested"], [p["sym"] for p in r["five"]])
 
 
 if __name__ == "__main__":

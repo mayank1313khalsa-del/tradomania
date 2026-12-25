@@ -44,7 +44,9 @@ function buildUniverse() {
   for (const x of DEMO) if (!quotes[x.sym]) demoInit(x);
 }
 export const findSym = s => D.bySym[String(s || '').toUpperCase()] || D.bySym[s] || DEMO.find(d => d.sym === String(s).toUpperCase()) || null;
-export const newestStockDay = () => (D.market?.stocks || []).reduce((a, s) => s.day > a ? s.day : a, '');
+/** Set when the published files went through scripts/education.py: Indian prices end at `cutoff`, 30+ days ago. */
+export const education = () => D.engine?.education || null;
+export const newestStockDay = () => education() ? '' : (D.market?.stocks || []).reduce((a, s) => s.day > a ? s.day : a, '');
 export const engineAgeMs = () => D.engine ? Date.now() - D.engine.built_at * 1000 : Infinity;
 // What the engine has for a market. Candidates are symbols whose entry trigger fired on its last run (they went
 // through every gate, pass or fail). When there are none, which is most of the time, the symbols it is watching
@@ -61,7 +63,8 @@ export function ruleStatus(market) {
   const x = (D.engine?.desks?.evidence?.market || D.engine?.strategy || {})[market === 'crypto' ? 'crypto' : 'india'];
   return x ? {status: x.status, why: x.why, n: x.net?.n ?? null, mean: x.net?.mean ?? null, lower90: x.lower90 ?? null} : null;
 }
-export function startPolling() { loadSnapshot(); setInterval(() => loadSnapshot(), 60000); }
+/** boot() has just loaded the first snapshot. */
+export function startPolling() { setInterval(() => loadSnapshot(), 60000); }
 
 // ---------------------------------------------------------------- bars
 const barCache = new Map();
