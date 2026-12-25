@@ -1,4 +1,4 @@
-// The 3.0 calculation spec (docs/3.0/CALC_SPEC.md) gives the same numbers in Python (scripts/quant.py)
+// The 3.0 calculation spec (docs/engine/CALC_SPEC.md) gives the same numbers in Python (scripts/quant.py)
 // and in the browser (site/js/core/quant.js): trades, plan economics, ticks, distributions, the
 // session bootstrap and sizing, on cases the Python code computed (webtests/fixtures/cross.json).
 // Then the browser Time Machine (sim.replayNet) on whole paths: a path the Python spec priced gets the

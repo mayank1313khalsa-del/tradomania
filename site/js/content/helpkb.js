@@ -1,6 +1,6 @@
 // What the help bot knows about the trading world beyond the glossary and the lessons. Each entry: k = the words people
 // use (longest match wins), n = title, a = answer, both [English, Hindi, Hinglish]. Facts, never tips.
-// Rules and rates were checked on CHECKED; sources are listed in docs/4.0/HELP.md.
+// Rules and rates were checked on CHECKED; sources are listed in docs/product/HELP.md.
 export const CHECKED = '2026-12-25';
 export const KB = {
   demat: {k: ['demat', 'open an account', 'trading account', 'account kholna', 'account kaise khole', 'account opening', 'डीमैट', 'खाता कैसे', 'खाता खोल', 'pan card'], n: ['Opening a demat and trading account', 'डीमैट और ट्रेडिंग खाता खोलना', 'Demat aur trading account kholna'],

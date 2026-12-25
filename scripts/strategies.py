@@ -1,5 +1,5 @@
 """Strategy rules, their results on past sessions after every cost, walk-forward selection and the
-block-bootstrap Time Machine (docs/3.0/CALC_SPEC.md sections 2 to 9).
+block-bootstrap Time Machine (docs/engine/CALC_SPEC.md sections 2 to 9).
 
 A day is {"d": "YYYY-MM-DD", "t": [bar start, minutes after midnight], "b": [[o, h, l, c]], "v": [volume]},
 completed 5-minute bars only, as scripts/dataqc.py returns them. Long side only, intraday only:

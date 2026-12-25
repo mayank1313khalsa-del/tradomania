@@ -10,7 +10,7 @@ the record. Layout:
   ledger/ledger.jsonl                               a daily copy of state/ledger.jsonl
   ledger/heads.txt                                  one line a day: date, lines, head hash
 Indian sessions are stored once they are LAG_DAYS old, because this branch can be read by anyone and SEBI
-asks for a 30-day delay (docs/4.0/SEBI.md); the bars reach back about 84 days, so none is missed.
+asks for a 30-day delay (docs/product/SEBI.md); the bars reach back about 84 days, so none is missed.
 A session already archived is never replaced by a shorter one. The ledger copy must extend the
 previous copy line for line; if it does not, the new file is kept beside it and flagged, never
 written over it. scripts/research.py reads the archive when TM_ARCHIVE points to it.

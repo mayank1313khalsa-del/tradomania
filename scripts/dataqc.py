@@ -1,4 +1,4 @@
-"""Market data checks for the engine (docs/3.0/CALC_SPEC.md and the Trust Centre).
+"""Market data checks for the engine (docs/engine/CALC_SPEC.md and the Trust Centre).
 
 Every chart the engine fetches goes through `parse_intraday`, which turns Yahoo's raw arrays into
 sessions of completed 5-minute bars and says what it found: duplicates, bars out of order, bars from

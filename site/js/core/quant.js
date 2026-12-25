@@ -1,4 +1,4 @@
-// Tradomania's one calculation spec for money (docs/3.0/CALC_SPEC.md), in JavaScript.
+// Tradomania's one calculation spec for money (docs/engine/CALC_SPEC.md), in JavaScript.
 // scripts/quant.py is the same spec in Python; webtests/suites/quant.js checks that both give the
 // same numbers on generated cases. Change both together and bump VERSION.
 //

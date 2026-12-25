@@ -1,4 +1,4 @@
-# How Tradomania 2.0 was tested
+# How Tradomania was tested
 
 This is an honest report: what was checked, what the checks found, and what was not checked.
 Figures are from the runs on 18–19 December 2026, on the `tradomania-2.0` branch.

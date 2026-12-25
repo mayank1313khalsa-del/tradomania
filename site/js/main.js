@@ -1,4 +1,4 @@
-// Tradomania 4.0: app shell, router, top bar, menu (with More on phones), settings toggles and the "Explain simply" layer.
+// Tradomania: app shell, router, top bar, menu (with More on phones), settings toggles and the "Explain simply" layer.
 import {t, setLang, getLang, onLang, LANGS} from './core/i18n.js';
 import {settings, setSettings, on, LEVELS} from './core/store.js';
 import {D, loadSnapshot, startPolling, startCrypto, startDemo, feed, newestStockDay, engineAgeMs} from './core/data.js';
@@ -27,7 +27,7 @@ const MENU = {beginner: ['home', 'map', 'five', 'studio', 'trade', 'learn'], int
   elite: ['home', 'map', 'five', 'studio', 'trade', 'discover', 'intelligence', 'lab', 'autopilot', 'portfolio', 'learn']};
 const FOOT = {beginner: ['help', 'plans', 'settings'], intermediate: ['help', 'plans', 'settings'], elite: ['help', 'plans', 'settings', 'health']};
 const NAV_OF = {analysis: 'intelligence'};   // a page that belongs to a section shown under another name
-// links from the old site and from 2.0 keep working
+// links from older pages keep working
 const LEGACY = {picks: 'home', book: 'portfolio/engine', desks: 'intelligence', market: 'discover', search: 'discover', planner: 'analysis', rules: 'settings', claude: 'intelligence',
   engine: 'intelligence', academy: 'learn', trust: 'health', system: 'health', strategy: 'lab', bot: 'studio', bots: 'studio', city: 'map'};
 
@@ -42,7 +42,7 @@ export function applySettings(s = settings()) {
   const r = document.documentElement;
   r.dataset.theme = s.theme; r.dataset.mode = s.mode; r.dataset.motion = s.motion === 'reduced' ? 'reduced' : 'full';
   r.dataset.explain = s.explain ? 'on' : 'off';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', s.theme === 'light' ? '#f7f6f2' : '#0b0c11');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', s.theme === 'light' ? '#f7f6f2' : '#08090d');
   if (getLang() !== s.lang) setLang(s.lang);
 }
 
@@ -61,7 +61,8 @@ function shell() {
   <a href="#view" class="sr" style="position:absolute;left:8px;top:8px;z-index:100">Skip to content</a>
   <div class="app">
     <header class="topbar">
-      <a class="brand" href="#/home" aria-label="Tradomania home"><span class="logo">${icon('candle')}</span><span><b>Tradomania</b><i>4.0</i></span></a>
+      <a class="brand" href="#/home" aria-label="Tradomania home"><span class="logo">${icon('candle')}</span><b>Tradomania</b></a>
+      <button type="button" class="topask" data-ask>${icon('search')}<span>${esc(t('as.top'))}</span><kbd class="kbd">${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl '}K</kbd></button>
       <div class="statuspill" id="statuspill" aria-live="off"></div>
       <div class="modeswitch" role="group" aria-label="${esc(t('mode.label'))}" id="modesw">
         ${LEVELS.map(l => `<button type="button" data-mode="${l}" aria-pressed="${s.mode === l}">${esc(t('mode.' + l))}</button>`).join('')}
@@ -115,6 +116,19 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-tour]')) import('./ui/autotour.js').then(m => m.startTour());
 });
 setInterval(statusPill, 15000);
+// the top bar turns solid once the page moves under it; on a phone the two round buttons step aside while reading down
+let lastY = 0;
+function onScroll() {
+  const y = scrollY, c = document.documentElement.classList, f = document.querySelector('.flight:not(.flat)');
+  c.toggle('scrolled', y > 16); c.toggle('past', y > 420); c.toggle('flying', !!f && y < f.offsetHeight - innerHeight * .6);
+  if (Math.abs(y - lastY) > 10) { c.toggle('down', y > lastY && y > 160); lastY = y; }
+}
+addEventListener('scroll', onScroll, {passive: true});
+// the edge of a card lights up where the pointer is
+addEventListener('pointermove', e => {
+  const c = e.pointerType === 'mouse' && e.target.closest?.('.card.link,.fcard,.level'); if (!c) return;
+  const r = c.getBoundingClientRect(); c.style.setProperty('--mx', e.clientX - r.left + 'px'); c.style.setProperty('--my', e.clientY - r.top + 'px');
+}, {passive: true});
 
 async function route() {
   let h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
@@ -139,14 +153,15 @@ async function route() {
   const swap = () => {
     if (my !== navSeq) return;
     if (typeof cleanup === 'function') { try { cleanup(); } catch (e) {} } cleanup = null;
-    v.innerHTML = ''; v.classList.remove('view-enter'); void v.offsetWidth; v.classList.add('view-enter'); cleanup = mod.render(v, rest);
+    v.innerHTML = ''; v.classList.remove('view-enter'); void v.offsetWidth; v.classList.add('view-enter'); cleanup = mod.render(v, rest); onScroll();
   };
   if (!same && current && document.startViewTransition && !document.hidden && settings().motion !== 'reduced' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const tr = document.startViewTransition(swap);
     tr.ready.catch(() => {}); tr.finished.catch(() => {}); tr.updateCallbackDone?.catch(() => {});
   } else swap();
-  current = key;
+  current = key; document.documentElement.dataset.page = key;
   if (!same) { scrollTo({top: 0, behavior: 'instant'}); v.focus({preventScroll: true}); }
+  onScroll();
   document.title = t('nav.' + key) + ' · Tradomania';
 }
 export const rerender = () => { current = ''; shell(); helpBot?.restore(); route(); };

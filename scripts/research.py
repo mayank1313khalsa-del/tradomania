@@ -4,7 +4,7 @@
   python3 scripts/research.py            # reads site/data/bars and site/data/daily, writes site/data/lab.json
 
 For each strategy and market:
-  - explicit rules, a version, the cost model of docs/3.0/CALC_SPEC.md, the same sizing rules;
+  - explicit rules, a version, the cost model of docs/engine/CALC_SPEC.md, the same sizing rules;
   - intraday rules with variants choose the variant walk-forward (best net mean over earlier
     sessions, one session of embargo), so every reported trade is out of sample;
   - daily rules have one fixed, textbook parameter set chosen before seeing the data;
@@ -14,7 +14,7 @@ For each strategy and market:
     same exits (does the signal beat random timing?);
   - a portfolio run with the paper rules (one position at a time, 3 trades a day, the daily loss
     limit) against cash and buy-and-hold over the same days.
-It also runs the comparison of docs/3.0 phase I: the 2.0 engine's rule (A) and each 3.0 module
+It also runs the comparison of docs/engine phase I: the 2.0 engine's rule (A) and each 3.0 module
 added in turn (B to G), on the same sessions, capital, costs and limits.
 
 Nothing here can promote a strategy to trade by itself: engine.py trades only the breakout rule,
@@ -749,9 +749,9 @@ def ablation(data, market, rules, tick_fn, mkt_rows, capital):
             if len(own) >= quant.GATES["min_oos_trades"] and sum(own) / len(own) > 0 and (t["train_mean"] or 0) > 0:
                 keep.append(t)
         G[s] = keep
-    labels = {"A": "2.0 rule (gross choice, timed entry)", "B": "+ net-of-cost choice and friction limit", "C": "+ data checks",
+    labels = {"A": "basic rule (gross choice, timed entry)", "B": "+ net-of-cost choice and friction limit", "C": "+ data checks",
               "D": "+ regime filter", "E": "+ breakout trigger entry and embargo", "F": "+ pooled walk-forward gate",
-              "G": "complete 3.0 engine gates"}
+              "G": "all engine gates"}
     for k, tb in (("A", A), ("B", B), ("C", C), ("D", D), ("E", E), ("F", F), ("G", G)):
         tr = [t for v in tb.values() for t in v]
         ev = evidence(tr, dates, n_boot=1000) if tr else {"n": 0}

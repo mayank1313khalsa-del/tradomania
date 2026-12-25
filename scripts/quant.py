@@ -1,4 +1,4 @@
-"""Tradomania's one calculation spec for money (docs/3.0/CALC_SPEC.md), in Python.
+"""Tradomania's one calculation spec for money (docs/engine/CALC_SPEC.md), in Python.
 
 site/js/core/quant.js is the same spec in JavaScript; webtests/gen_fixtures.py writes cases from
 this file and webtests/suites/quant.js checks the browser gets the same numbers. Change both
@@ -40,7 +40,7 @@ EXEC = {
 }
 # NSE cash-market tick sizes by price band (NSE circular 33/2025, from 15 Apr 2025)
 NSE_TICKS = [(250.0, 0.01), (1000.0, 0.05), (5000.0, 0.10), (10000.0, 0.50), (20000.0, 1.00), (float("inf"), 5.00)]
-# gates for an automated paper entry (docs/3.0/CALC_SPEC.md, "Gates")
+# gates for an automated paper entry (docs/engine/CALC_SPEC.md, "Gates")
 GATES = {"max_cost_r": 0.25, "min_ticks": 3, "min_oos_trades": 8, "min_pooled_trades": 60, "pooled_alpha": 0.10}
 
 

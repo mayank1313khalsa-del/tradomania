@@ -155,8 +155,9 @@ export function render(v, [mArg, symArg]) {
     return `<span class="dot vi"></span>${esc(t('tr.status.demo'))}`;
   }
   function drawBanners() {
-    $('#banners').innerHTML = `${noIndia ? `<div class="banner ${mArg === 'india' ? 'warn' : ''}">${icon('info')}<div><b>${esc(t('edu.h'))}</b><div class="small" style="margin-top:4px">${esc(t('edu.s'))}</div></div></div>` : ''}<div class="banner ok">${icon('lock')}<div><b>${esc(t('tr.paperOnly'))}</b><div class="small" style="margin-top:4px">${statusLine()}</div></div></div>
-      <div class="banner ${market === 'demo' ? 'vi' : 'info'}">${icon(market === 'demo' ? 'dice' : 'info')}<div class="small">${esc(t('tr.' + market + '.note'))} ${esc(t(PC.isCloud(market) ? 'tr.cloud' : 'tr.guest'))}</div></div>`;
+    const open = $('#banners details')?.open, india = `<div class="${mArg === 'india' ? 'banner warn' : ''}">${mArg === 'india' ? icon('info') : ''}<div><b>${esc(t('edu.h'))}</b><p class="small muted" style="margin:4px 0 0">${esc(t('edu.s'))}</p></div></div>`;
+    $('#banners').innerHTML = `${noIndia && mArg === 'india' ? india : ''}<details class="strip" ${open ? 'open' : ''}><summary>${icon('lock')}<b>${esc(t('tr.paperOnly'))}</b><span class="small muted">${statusLine()}</span></summary>
+      <div class="stripin"><p class="small muted">${esc(t('tr.' + market + '.note'))} ${esc(t(PC.isCloud(market) ? 'tr.cloud' : 'tr.guest'))}</p>${noIndia && mArg !== 'india' ? india : ''}</div></details>`;
   }
 
   // ---------------------------------------------------------------- wallet

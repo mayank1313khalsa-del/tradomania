@@ -4,7 +4,7 @@ name: Live market page
 # The paper portfolio, alerts, forecast ledger and run health are kept between runs on the "state"
 # branch. Completed sessions and a daily copy of the ledger go to the "archive" branch, which is
 # never force-pushed. The Strategy Lab (scripts/research.py) reruns when its result is a day old.
-# Undoing a release: docs/4.0/LAUNCH.md, section 5.
+# Undoing a release: docs/product/LAUNCH.md, section 5.
 # GitHub runs scheduled jobs at most every 5 minutes, and can start them a few minutes late.
 on:
   schedule:

@@ -35,7 +35,7 @@ add({
   'hl.t6': ['What you do here stays in this browser unless you sign in to cloud accounts. There are no ads and no analytics. Your browser loads fonts from Google Fonts and crypto prices from Binance directly.', 'यहाँ आप जो करते हैं वह इसी ब्राउज़र में रहता है, जब तक आप क्लाउड खाते में साइन इन न करें। कोई विज्ञापन या एनालिटिक्स नहीं। आपका ब्राउज़र फ़ॉन्ट Google Fonts से और क्रिप्टो भाव सीधे Binance से लेता है।', 'Yahan aap jo karte ho wo isi browser mein rehta hai, jab tak aap cloud account mein sign in na karo. Koi ads ya analytics nahi. Aapka browser fonts Google Fonts se aur crypto prices seedhe Binance se leta hai.'],
   'hl.repo': ['Open the repository', 'रिपॉज़िटरी खोलें', 'Repository kholo'], 'hl.ledger': ['Prediction ledger', 'भविष्यवाणी बही', 'Prediction ledger'],
   'hl.ledgerTxt': ['{n} lines, hash chain {ok}, head {h}', '{n} पंक्तियाँ, हैश चेन {ok}, हेड {h}', '{n} lines, hash chain {ok}, head {h}'], 'hl.intact': ['intact', 'सही', 'intact'], 'hl.broken': ['BROKEN', 'टूटी', 'BROKEN'],
-  'hl.versions': ['Versions', 'संस्करण', 'Versions'], 'hl.none': ['Not available', 'उपलब्ध नहीं', 'Available nahi']
+  'hl.none': ['Not available', 'उपलब्ध नहीं', 'Available nahi']
 });
 
 const FEATURES = [
@@ -72,8 +72,7 @@ export function render(v) {
         ${H ? `<p class="small faint" style="margin:8px 0 0">${esc(H.scheduler || '')}${H.median_gap_min != null ? `; median gap ${Math.round(H.median_gap_min)} min, longest ${Math.round(H.max_gap_min)} min` : ''}</p>` : ''}</div>
       <div class="grid g2 section">
         <div class="card"><h3>${icon('cloud')} ${esc(t('hl.bg'))}</h3><ul class="list small" style="margin:0;padding-left:18px"><li>${esc(t('hl.bg1'))}</li><li>${esc(t('hl.bg2'))}</li><li>${esc(t('hl.bg3'))}</li><li>${esc(t(cloud ? 'hl.cloudOn' : 'hl.cloudOff'))}</li></ul></div>
-        <div class="card"><h3>${icon('book')} ${esc(t('hl.ledger'))}</h3><p class="small">${esc(t('hl.ledgerTxt', {n: num(L?.lines ?? E?.ledger?.lines ?? 0), ok: t(chainOk ? 'hl.intact' : 'hl.broken'), h: String(L?.head || E?.ledger?.head || '').slice(0, 12) || '–'}))}</p><p class="small faint" style="margin:0">${esc(L?.note || '')}</p>
-          <h4 style="margin-top:14px">${esc(t('hl.versions'))}</h4><p class="small num" style="margin:0">site 3.0, ${esc(Object.entries(H?.versions || E?.version || {}).map(([k, x]) => `${k} ${x}`).join(', '))}</p></div>
+        <div class="card"><h3>${icon('book')} ${esc(t('hl.ledger'))}</h3><p class="small">${esc(t('hl.ledgerTxt', {n: num(L?.lines ?? E?.ledger?.lines ?? 0), ok: t(chainOk ? 'hl.intact' : 'hl.broken'), h: String(L?.head || E?.ledger?.head || '').slice(0, 12) || '–'}))}</p><p class="small faint" style="margin:0">${esc(L?.note || '')}</p></div>
       </div>
       <div class="card section"><h3>${icon('check')} ${esc(t('hl.ver'))}</h3><p class="small muted">${esc(t('hl.verTxt'))}</p><div class="tablewrap"><table class="t"><tbody>${feat.map(([txt, s]) => `<tr><td>${esc(txt)}</td><td class="r"><span class="tag ${tone(s)}">${esc(t('hl.st.' + (s === 'config' ? 'config' : s)))}</span></td></tr>`).join('')}</tbody></table></div></div>
       <div class="card section accent-em"><h3>${icon('shield')} ${esc(t('hl.trust'))}</h3><ul class="list" style="margin:0;padding-left:18px">${['t1', 't2', 't3', 't4', 't5', 't6'].map(k => `<li>${esc(t('hl.' + k))}</li>`).join('')}</ul>

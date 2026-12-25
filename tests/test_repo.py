@@ -101,6 +101,21 @@ class Repo(unittest.TestCase):
                 self.assertNotIn("\u2014", text, rel)
             self.assertNotIn("jakeschincariol" + "@" + "gmail.com", text, rel)  # built, so this file passes too
 
+    def test_the_site_has_one_name_and_no_version(self):
+        """Visitors see only "Tradomania": no 2.0, 3.0 or 4.0 in any text the site can show."""
+        number = re.compile(r"(?<![\w.\-])v?[2-9]\.0(?![\w.%×])")
+        for base, dirs, files in os.walk(os.path.join(ROOT, "site")):
+            dirs[:] = [d for d in dirs if d not in ("data", "vendor")]
+            for f in files:
+                if not f.endswith((".js", ".html", ".webmanifest", ".json", ".txt", ".xml")):
+                    continue
+                path = os.path.join(base, f)
+                with open(path, encoding="utf-8") as fh:
+                    for i, line in enumerate(fh, 1):
+                        shown = re.sub(r"(^|\s)//.*$|^\s*\*.*$|/\*.*?\*/", "", line)
+                        self.assertIsNone(number.search(shown), f"{path}:{i} shows a version number")
+                        self.assertNotRegex(shown, r"Tradomania\s+v?\d", f"{path}:{i} numbers the name")
+
     def test_no_v1_only_skill_is_left_behind(self):
         for path in every_text_file():
             rel = os.path.relpath(path, ROOT)

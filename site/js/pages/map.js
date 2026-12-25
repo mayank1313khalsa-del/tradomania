@@ -3,7 +3,7 @@
 import {t, add} from '../core/i18n.js';
 import {esc, pct} from '../core/util.js';
 import {icon} from '../ui/icons.js';
-import {seg, onSeg, sheet, sheetHead, empty, skel} from '../ui/dom.js';
+import {seg, onSeg, sheet, sheetHead, empty} from '../ui/dom.js';
 import {mountStage, dmy} from '../ui/stage.js';
 import {mountCity, monthName} from '../ui/city.js';
 import {openAsk} from '../ui/askbar.js';
@@ -25,10 +25,10 @@ for (const m in JUMP) for (const [d, l] of JUMP[m]) add({['mp.j.' + m + d]: l});
 export function render(v, [arg]) {
   const month = /^20\d\d-\d\d$/.test(arg || '') ? arg : null, sym = arg && !month ? decodeURIComponent(arg).toUpperCase() : null, COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'DOGE', 'DOT', 'LINK', 'LTC', 'AVAX', 'SHIB', 'TRX'];
   let market = COINS.includes(sym) ? 'crypto' : 'india', mode = '3d', stage = null, dead = false, H = null, tick = 0;
-  v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('nav.map'))}</h1><p>${esc(t('mp.sub'))}</p></div></div>
-    <div class="row between" style="margin-bottom:12px">${seg('mk', [['india', esc(t('market.india'))], ['crypto', esc(t('market.crypto'))]], market)}${seg('md', [['3d', esc(t('mp.3d'))], ['flat', esc(t('mp.flat'))]], mode)}</div>
-    <div id="mapbox">${skel(520)}</div><div class="tries" id="jump" style="margin-top:12px"></div><p class="small muted" id="mapkey" style="margin:12px 0 4px"></p><p class="small faint" id="asof" style="margin:0 0 14px"></p>
-    <a class="btn sun" href="#/five">${esc(t('mp.toFive'))}${icon('right')}</a>
+  v.innerHTML = `<section class="mapstage bleed"><div class="maphead"><h1>${esc(t('nav.map'))}</h1><p>${esc(t('mp.sub'))}</p>
+    <div class="row">${seg('mk', [['india', esc(t('market.india'))], ['crypto', esc(t('market.crypto'))]], market)}${seg('md', [['3d', esc(t('mp.3d'))], ['flat', esc(t('mp.flat'))]], mode)}</div><div class="tries" id="jump"></div></div>
+    <div id="mapbox"></div></section>
+    <div class="mapfoot"><div><p class="muted" id="mapkey"></p><p class="small faint" id="asof"></p></div><a class="btn sun" href="#/five">${esc(t('mp.toFive'))}${icon('right')}</a></div>
     <details class="more" style="margin-top:18px"><summary id="tblh"></summary><div class="scrollx" id="maptbl"></div></details><p class="footnote">${esc(t('c.notAdvice'))}</p>`;
   const $ = s => v.querySelector(s), x1 = g => g == null ? '–' : g.toFixed(g < 10 ? 1 : 0) + '×';
   const pick = (r, f) => {
@@ -44,8 +44,8 @@ export function render(v, [arg]) {
   const draw = (first) => loadHistory(market).then(h => {
     if (dead) return; H = h; stage?.stop(); stage = null; const last = h.dates.length - 1;
     if (mode === '3d') { try { stage = mountCity($('#mapbox'), h, {auto: false, onPick: pick, onTime: (d, m) => { clearTimeout(tick); tick = setTimeout(() => { if (!dead) table(m); }, 160); }}); } catch (e) { console.warn('3D is not available here:', e); } }
-    const c3 = !!stage;
-    if (!stage) flat(); else { $('#mapbox').addEventListener('citylost', flat, {once: true}); if (first && month) { const i = h.dates.findIndex(d => d.startsWith(month)); if (i >= 0) { stage.seek(Math.max(0, i - 2)); setTimeout(() => !dead && stage.seek(i, true), 900); } } if (first && sym) stage.focus(sym); }
+    const c3 = !!stage; $('.mapstage').classList.toggle('flat', !c3);
+    if (!stage) flat(); else { $('#mapbox').addEventListener('citylost', () => { $('.mapstage')?.classList.add('flat'); flat(); }, {once: true}); if (first && month) { const i = h.dates.findIndex(d => d.startsWith(month)); if (i >= 0) { stage.seek(Math.max(0, i - 2)); setTimeout(() => !dead && stage.seek(i, true), 900); } } if (first && sym) stage.focus(sym); }
     $('#jump').innerHTML = c3 ? `<span class="small muted" style="align-self:center">${esc(t('mp.jump'))}</span>` + JUMP[market].map(([d]) => `<button type="button" class="chipbtn" data-j="${d}">${esc(t('mp.j.' + market + d))}</button>`).join('') + `<button type="button" class="chipbtn" data-j="end">${esc(monthName(h.dates[last]))}</button>` : '';
     $('#mapkey').textContent = (c3 ? t('ct.key', {y: h.dates[0].slice(0, 4)}) : '') + ' ' + t('mp.today'); $('#asof').textContent = t(h.lag_days ? 'mp.asof' : 'mp.asofC', {d: dmy(h.dates[last])}); table(last);
   }).catch(e => { console.error(e); if (!dead) $('#mapbox').innerHTML = empty(esc(t('mp.none')), 'wifi'); });

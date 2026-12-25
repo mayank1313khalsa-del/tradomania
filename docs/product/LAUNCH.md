@@ -4,7 +4,7 @@ Steps marked **owner** need your identity, money or signature, so only you can d
 
 ## 1. Settle what may be sold (owner)
 
-- 4.0 is built for the education route. Have a lawyer confirm it before you charge: [SEBI.md](SEBI.md).
+- Tradomania is built for the education route. Have a lawyer confirm it before you charge: [SEBI.md](SEBI.md).
 - The engine keeps its working files, with newer Indian prices, on the repository's `state` branch, and older sessions on
   `archive`. Make the repository private, or move those files to private storage, before a paid launch. A private
   repository needs a paid GitHub plan for Pages, or the new host below.
@@ -57,19 +57,20 @@ Before charging, in this order:
 
 ## 5. Release and rollback
 
-4.0 was released on 25 December 2026 by fast-forwarding `main` to `tradomania-4.0`. The push runs the publish
-workflow, which rebuilds all data and replaces the site.
+Releasing is a push to `main`. It runs the publish workflow, which rebuilds all data and replaces the site.
+On 25 December 2026 the site got its present design: one name with no version numbers, and the night city.
 
-| Kept from just before the release | Branch |
+| Kept from just before each release that day | Branch |
 |---|---|
-| The 3.0 code | `backup/pre-4.0-2026-12-25` |
-| The 3.0 engine's saved books, ledger and health | `backup/state-2026-12-25` |
+| The site before the present design | `backup/pre-redesign-2026-12-25` |
+| The site before the three levels, the bot and the help bot | `backup/pre-4.0-2026-12-25` |
+| The engine's saved books, ledger and health | `backup/state-2026-12-25` |
 
-**To undo it:** make `main`'s files match `backup/pre-4.0-2026-12-25` in one new commit, then push. The saved books work
-with both versions, so restore `backup/state-2026-12-25` only if they are damaged. Fixing 4.0 forward is usually better.
+**To undo a release:** make `main`'s files match a backup branch in one new commit, then push. The saved books work
+with every one of them, so restore `backup/state-2026-12-25` only if they are damaged. Fixing forward is usually better.
 
 ```sh
 git checkout main && git pull
-git rm -rq . && git checkout origin/backup/pre-4.0-2026-12-25 -- .
-git commit -m "Roll back to 3.0" && git push
+git rm -rq . && git checkout origin/backup/pre-redesign-2026-12-25 -- .
+git commit -m "Go back to the earlier design" && git push
 ```

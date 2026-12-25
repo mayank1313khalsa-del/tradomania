@@ -2,7 +2,7 @@
 """The education cut: takes everything recent about Indian shares out of the files the site publishes.
 
 SEBI's circular of 8 May 2026 asks people who only educate to use price data at least 30 days old, and
-paper trading on listed shares is not something an unregistered site may offer (docs/4.0/SEBI.md). So after
+paper trading on listed shares is not something an unregistered site may offer (docs/product/SEBI.md). So after
 the engine and before the Strategy Lab, which then sees only the older prices too, this step
 
   bars/, daily/     drops every NSE session newer than the cut-off

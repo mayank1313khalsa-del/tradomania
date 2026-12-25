@@ -161,4 +161,4 @@ Codes: **1** implemented and verified · **2** implemented but incomplete · **3
 | 24 Tests | 337 Python, 55k generated web cases | 2 | 100k+ target and new areas missing |
 | 24 Browser journeys at 8 widths | | 3 | 2.0 had screenshots at a few widths |
 | 25 Baseline vs upgraded comparison | | 3 | |
-| 03 Plugins | see docs/3.0/PLUGINS.md | | |
+| 03 Plugins | see docs/engine/PLUGINS.md | | |

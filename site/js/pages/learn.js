@@ -11,6 +11,7 @@ import {istParts} from '../core/clock.js';
 import {accounts} from '../core/paperctl.js';
 
 add({
+  'learn.begin': ['Start here', 'यहाँ से शुरू करें', 'Yahan se shuru karo'], 'learn.go': ['Carry on', 'आगे बढ़ें', 'Aage badho'],
   'learn.title': ['Learn the market', 'बाज़ार सीखें', 'Market seekho'],
   'learn.sub': ['Twelve short lessons with things to try. About 40 minutes in all. Nothing here uses real money.', 'बारह छोटे पाठ, आज़माने लायक चीज़ों के साथ। कुल लगभग 40 मिनट। यहाँ असली पैसा नहीं लगता।', 'Baarah chhote lessons, try karne layak cheezon ke saath. Total lagbhag 40 minute. Yahan real money nahi lagta.'],
   'learn.progress': ['{d} of {n} done', '{n} में से {d} पूरे', '{n} mein se {d} done'],
@@ -77,8 +78,7 @@ function index(v) {
   v.innerHTML = `
   <div class="pagehead"><div><h1>${esc(t('learn.title'))}</h1><p>${esc(t('learn.sub'))}</p></div>
     <div class="row" style="gap:12px">${ringSVG(done / LESSONS.length, 76, 'var(--vi)', Math.round(done / LESSONS.length * 100) + '%')}<span class="small muted">${esc(t('learn.progress', {d: done, n: LESSONS.length}))}</span></div></div>
-  <div class="lesson-grid">${LESSONS.map((l, i) => `<a class="card link tight" href="#/learn/${l.id}" style="text-decoration:none;color:inherit">
-    <div class="lesson"><div class="ico ${st.done[l.id] ? 'done' : ''}">${icon(l.icon)}</div><div class="grow"><div class="small faint">${i + 1} · ${esc(t('learn.min', {n: l.mins}))}</div><b>${esc(tri(l.title))}</b><div class="small muted">${esc(tri(l.blurb))}</div></div>${icon('right')}</div></a>`).join('')}</div>
+  <ol class="track12">${LESSONS.map((l, i) => { const next = !st.done[l.id] && LESSONS.findIndex(x => !st.done[x.id]) === i; return `<li class="${st.done[l.id] ? 'done' : next ? 'next' : ''}"><a href="#/learn/${l.id}"><i class="node" aria-hidden="true">${st.done[l.id] ? icon('check') : ''}</i><span class="small faint">${i + 1} · ${esc(t('learn.min', {n: l.mins}))}</span><b>${esc(tri(l.title))}</b><span class="small muted">${esc(tri(l.blurb))}</span>${next ? `<span class="btn sun sm">${esc(t(done ? 'learn.go' : 'learn.begin'))}${icon('right')}</span>` : ''}</a></li>`; }).join('')}</ol>
   <section class="section"><h2>${esc(t('learn.badges'))}</h2><p class="small muted">${esc(t('learn.badges.s'))}</p>
     <div class="row" style="gap:14px;margin-top:10px">${badges.map(b => `<div class="badge ${b.on ? 'on' : ''}" title="${esc(tri(b.desc))}"><div class="b">${icon(b.icon)}</div><b style="color:var(--text)">${esc(tri(b.name))}</b><span>${esc(tri(b.desc))}</span></div>`).join('')}</div></section>
   <section class="section"><h2>${esc(t('learn.glossary'))}</h2><p class="small muted">${esc(t('learn.glossary.s'))}</p>

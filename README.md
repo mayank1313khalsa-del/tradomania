@@ -24,7 +24,7 @@ What runs (`scripts/engine.py`, every 5 minutes in NSE hours, hourly otherwise):
 | 10 | Analyst | trend, RSI, returns, 52-week range, daily range from a year of daily bars |
 | 11 | Big money | volume versus the same time of day on past sessions (stands in for the US-only Pelosi desk) |
 
-The site (version 4.0, in `site/`) opens at one of three levels, Beginner,
+The site (in `site/`) opens at one of three levels, Beginner,
 Intermediate or Elite. It has a 3D market you can fly through and rewind to any
 month since 2012, an ask bar that answers money questions in English, Hindi and
 Hinglish, a help bot that does the job inside its own chat, a Bot Studio that tests a bot described in words, a house bot with its
@@ -38,11 +38,11 @@ are for learning only), a
 never hides losses. Edit
 `scripts/universe.json` to change the list.
 
-- [docs/4.0/BOTS.md](docs/4.0/BOTS.md): the house bot, how it was tested, and why it has no proven edge
-- [docs/4.0/HELP.md](docs/4.0/HELP.md): the help bot, its sources, and the optional AI answers
-- [docs/4.0/SEBI.md](docs/4.0/SEBI.md): the SEBI rules that shape the product
-- [docs/4.0/LAUNCH.md](docs/4.0/LAUNCH.md): domain, hosting, many users and payment
-- [docs/3.0/RELEASE.md](docs/3.0/RELEASE.md): the 3.0 release report: status of each part, the A to G comparison, rollback
+- [docs/product/BOTS.md](docs/product/BOTS.md): the house bot, how it was tested, and why it has no proven edge
+- [docs/product/HELP.md](docs/product/HELP.md): the help bot, its sources, and the optional AI answers
+- [docs/product/SEBI.md](docs/product/SEBI.md): the SEBI rules that shape the product
+- [docs/product/LAUNCH.md](docs/product/LAUNCH.md): domain, hosting, many users and payment
+- [docs/engine/RELEASE.md](docs/engine/RELEASE.md): how the engine was built and tested: status of each part, what each safety gate adds, rollback
 - [docs/TESTING.md](docs/TESTING.md): what was tested, with screenshots
 - [docs/LIMITATIONS.md](docs/LIMITATIONS.md): what it cannot do, and running costs
 - [docs/DEPLOY.md](docs/DEPLOY.md): how it is published, and how to roll back

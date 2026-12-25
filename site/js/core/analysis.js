@@ -212,7 +212,7 @@ export function monteCarlo(days, plan, ctx, costR, onProgress, rule) {
   const sim = replayNet({cand, table, method, market: ctx.market, qty, entry: plan.entry, stop: plan.stop, target: plan.target, liq, tick, product,
     n, nMax: Math.max(n, +ctx.settings.nMax || 100000), seed, grid, gridN: Math.min(10000, n), onProgress});
   const ms = performance.now() - t0;
-  // the 2.0 Time Machine on the same plan, for comparison: bars drawn one by one, exits at exactly the stop or target, before costs
+  // the simpler Time Machine on the same plan, for comparison: bars drawn one by one, exits at exactly the stop or target, before costs
   const old = replay({cand, entry: plan.entry, stop: plan.stop, target: plan.target, n: 10000, seed, costR, fanCap: 0, sampleK: 0, checkpoints: 2});
   const econ = planEconomics(ctx.market, qty, plan.entry, plan.stop, plan.target, liq, tick, product);
   const oos = outOfSample(past, P.full, rule, {seed});
@@ -221,7 +221,7 @@ export function monteCarlo(days, plan, ctx, costR, onProgress, rule) {
   // ev (gross) is kept for pages that show "before costs" next to "after costs"
   return {status: sim.evNet < 0 ? 'warning' : 'done', ...sim, ev: sim.evGross, grid: sim.grid, verdict: v, sessions: pool.length, minutes: minutesFan, lookahead, oos, ms,
     poolRows: cand.reduce((a, c) => a + c.length / 4, 0), qty, tick, liq, econ, calc: CALC_VERSION,
-    baseline: old ? {method: 'iid (2.0)', tf: old.tf, sf: old.sf, nei: old.nei, ev: old.ev, evMinusCost: old.ev - costR, n: old.n} : null};
+    baseline: old ? {method: 'iid', tf: old.tf, sf: old.sf, nei: old.nei, ev: old.ev, evMinusCost: old.ev - costR, n: old.n} : null};
 }
 /** Average traded value of a 5-minute bar over the last 20 sessions (point in time: past sessions only). */
 export function avg5mValue(past) {

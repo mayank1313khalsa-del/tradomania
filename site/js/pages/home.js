@@ -13,7 +13,7 @@ import * as P from '../core/paper.js';
 import {LESSONS, learnState} from '../content/lessons.js';
 import {summary as apSummary} from '../core/autopilot.js';
 import {mountStage} from '../ui/stage.js';
-import {mountCity} from '../ui/city.js';
+import {mountCity, monthName} from '../ui/city.js';
 import {askReady, askButton, foresee, openAsk, mountForesee} from '../ui/askbar.js';
 import {loadFive, loadHistory} from '../core/five.js';
 import {levelCards} from '../main.js';
@@ -21,6 +21,17 @@ import {levelCards} from '../main.js';
 add({
   'h4.h1': ['Fly through the market.|Ask it anything.', 'बाज़ार के बीच से उड़ें।|कुछ भी पूछें।', 'Market ke beech se udo.|Kuch bhi poocho.'],
 'h4.say': ['Every tower is a real Indian share, growing from 2012. Rewind a crash, ask what ₹10,000 became, or describe a bot and see if it would have worked.', 'हर टावर एक असली भारतीय शेयर है, जो 2012 से बढ़ रहा है। कोई गिरावट फिर देखें, पूछें कि ₹10,000 कितने हुए, या एक बॉट बताएँ और देखें कि वह चलता या नहीं।', 'Har tower ek asli Indian share hai, 2012 se badhta hua. Koi crash rewind karo, poocho ₹10,000 kitne hue, ya ek bot batao aur dekho wo chalta ya nahi.'],
+  'fl.cue': ['Scroll to fly', 'उड़ने के लिए स्क्रॉल करें', 'Udne ke liye scroll karo'], 'fl.again': ['Fly the three stops again', 'तीनों पड़ाव फिर से देखें', 'Teeno stops phir se dekho'], 'fl.skip': ['Skip to the desk', 'सीधे डेस्क पर जाएँ', 'Seedha desk pe jao'],
+  'fl.1': ['The month the city turned red', 'जिस महीने शहर लाल हो गया', 'Jis mahine sheher laal ho gaya'],
+  'fl.1s': ['{a} of {n} shares stood below their price of a year before, and the Nifty 50 was {p}% under its high. It was back above that high by {d}.', '{n} में से {a} शेयर एक साल पहले के भाव से नीचे थे, और Nifty 50 अपने शिखर से {p}% नीचे था। {d} तक वह उस शिखर के ऊपर लौट आया।', '{n} mein se {a} shares ek saal pehle ke price se neeche the, aur Nifty 50 apne high se {p}% neeche tha. {d} tak woh us high ke upar wapas aa gaya.'],
+  'fl.1b': ['Rewind it yourself', 'ख़ुद पीछे जाकर देखें', 'Khud rewind karke dekho'],
+  'fl.2': ['The tallest tower', 'सबसे ऊँचा टावर', 'Sabse ooncha tower'],
+  'fl.2s': ['₹10,000 in {b} in {d} had become {g} by {e}, before costs. The same ₹10,000 in {w} had become {l}. In {y} nobody could tell which was which.', '{d} में {b} में लगाए ₹10,000, लागत से पहले, {e} तक {g} हो गए। वही ₹10,000 {w} में {l} रह गए। {y} में कोई नहीं बता सकता था कि कौन सा कौन है।', '{d} mein {b} mein lagaye ₹10,000, costs se pehle, {e} tak {g} ho gaye. Wahi ₹10,000 {w} mein {l} reh gaye. {y} mein koi nahi bata sakta tha ki kaun sa kaun hai.'],
+  'fl.2b': ['See the whole story', 'पूरी कहानी देखें', 'Poori story dekho'],
+  'fl.3': ['Five towers carry a light', 'पाँच टावरों पर रोशनी है', 'Paanch towers pe light hai'],
+  'fl.3s': ['Once a month the house bot ranks every share. On {d} it held most of {l}. Its test does not prove it beats the market, and the next page shows why.', 'हाउस बॉट महीने में एक बार हर शेयर को रैंक करता है। {d} को उसके पास सबसे ज़्यादा {l} थे। इसकी जाँच यह साबित नहीं करती कि यह बाज़ार से बेहतर है, और अगला पेज बताता है क्यों।', 'House bot mahine mein ek baar har share ko rank karta hai. {d} ko uske paas sabse zyada {l} the. Iska test ye saabit nahi karta ki ye market se behtar hai, aur agla page batata hai kyun.'],
+  'fl.3b': ['Meet the five', 'पाँचों से मिलें', 'Paanchon se milo'],
+  'tp.label': ['Live crypto prices', 'लाइव क्रिप्टो भाव', 'Live crypto prices'], 'tp.pause': ['Pause the moving prices', 'चलते भाव रोकें', 'Chalte prices roko'], 'tp.play': ['Move the prices', 'भाव चलाएँ', 'Prices chalao'],
   'h4.watch': ['Watch the site run itself', 'साइट को ख़ुद चलते देखें', 'Site ko khud chalte dekho'], 'h4.map': ['Open the stock map', 'शेयर मैप खोलें', 'Stock map kholo'],
   'h4.setup': ['Set your practice amount and language', 'अभ्यास राशि और भाषा चुनें', 'Practice amount aur language chuno'],
   'h4.three': ['Three steps to begin', 'शुरू करने के तीन कदम', 'Shuru karne ke teen steps'],
@@ -74,19 +85,79 @@ add({
   'home.cryptoNote': ['Crypto trades all day, every day. Prices move fast.', 'क्रिप्टो हर दिन, हर समय चलता है। भाव तेज़ी से बदलते हैं।', 'Crypto har din, har waqt chalta hai. Prices tezi se badalte hain.']
 });
 
+// ---------------------------------------------------------------- the flight: three stops, each worked out from the same monthly prices the towers use
+function stops(H) {
+  const D0 = H.dates, last = D0.length - 1, ix = H.index.c, m = D0.findIndex(d => d.startsWith('2020-03')), inr = x => '₹' + Math.round(x).toLocaleString('en-IN');
+  const S = H.syms.map((r, i) => ({r, i, a: r.c.findIndex(Boolean)})), out = [];
+  if (m > 12) {
+    const was = S.filter(x => x.a >= 0 && x.a < m && x.r.c[m]), red = was.filter(x => x.r.c[m] < x.r.c[Math.max(x.a, m - 12)]).length, hi = Math.max(...ix.slice(0, m)), back = ix.findIndex((c, i) => i > m && c >= hi);
+    out.push({k: 1, date: monthName(D0[m], true), text: t('fl.1s', {a: red, n: was.length, p: Math.round((1 - ix[m] / hi) * 100), d: back > 0 ? monthName(D0[back], true) : '–'}), go: `<a class="btn primary" href="#/map/2020-03">${esc(t('fl.1b'))}${icon('right')}</a>`, cue: {month: m, az: -1.02, el: .3, d: .8, x: 0, z: 0}});
+  }
+  const full = S.filter(x => x.a === 0 && x.r.c[last]).map(x => ({...x, g: x.r.c[last] / x.r.c[0]})).sort((p, q) => q.g - p.g), best = full[0], worst = full[full.length - 1];
+  if (best) out.push({k: 2, date: monthName(D0[last], true), text: t('fl.2s', {b: best.r.name, d: monthName(D0[0], true), g: inr(1e4 * best.g), e: monthName(D0[last], true), w: worst.r.name, l: inr(1e4 * worst.g), y: D0[0].slice(0, 4)}), go: `<button type="button" class="btn primary" data-about="${esc(best.r.sym)}" data-name="${esc(best.r.name)}">${esc(t('fl.2b'))}${icon('right')}</button>`, sym: best.r.sym, cue: {month: last}});
+  const top = H.bot?.top[H.bot.top.length - 1] || [];
+  if (top.length) out.push({k: 3, date: monthName(D0[last], true), text: t('fl.3s', {d: fmtDay(D0[last]), l: top.map(i => H.syms[i].name).join(', ')}), go: `<a class="btn primary" href="#/five">${esc(t('fl.3b'))}${icon('right')}</a>`, cue: {month: last, az: .62, el: .4, d: 1.12, x: 0, z: 0}});
+  return out;
+}
+const fmtDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
+const wide = () => innerWidth >= 900 + 92;
+function flight(v, text, H, city) {
+  const st = stops(H), sec = v.querySelector('.flight'); if (!st.length) return () => {};
+  text.insertAdjacentHTML('beforeend', st.map((x, i) => `<div class="chap" data-ch="${i + 1}"><article class="chapcard"><p class="chapdate">${esc(x.date)}</p><h2>${esc(t('fl.' + x.k))}</h2><p>${esc(x.text)}</p><div class="row">${x.go}${i === st.length - 1 ? `<button type="button" class="linkbtn" data-desk>${esc(t('fl.skip'))}${icon('chevron')}</button>` : ''}</div></article></div>`).join(''));
+  sec.querySelector('.flightstage').insertAdjacentHTML('beforeend', `<div class="flightcue"><button type="button" data-next>${esc(t('fl.cue'))}${icon('chevron')}</button><span class="dotsv" aria-hidden="true">${[0, ...st].map(() => '<i></i>').join('')}</span></div>`);
+  const chaps = [...text.querySelectorAll('.chap')], dots = [...sec.querySelectorAll('.dotsv i')], home = {az: -.5, el: .4, d: 1, x: 0, z: 0};
+  let at = 0;
+  const go = i => {
+    if (i === at) return; at = i; sec.dataset.at = i; dots.forEach((d, k) => d.classList.toggle('on', k === i)); const c = city(); if (!c) return;
+    if (!i) c.cue({...home, sx: wide() ? .4 : 0, sy: wide() ? -.02 : -.36, play: true});
+    else { const x = st[i - 1]; if (x.sym) { c.cue({...x.cue, sx: wide() ? .5 : 0, sy: wide() ? -.12 : .46}); c.focus(x.sym, .3); } else c.cue({...x.cue, sx: wide() ? (x.k === 3 ? .56 : .42) : 0, sy: wide() ? -.04 : .44}); }
+    if (i === st.length) store.set('flown', true);
+  };
+  dots[0].classList.add('on'); sec.dataset.at = 0;
+  const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) go(chaps.indexOf(e.target)); }, {rootMargin: '-48% 0px -48% 0px'}); chaps.forEach(c => io.observe(c));
+  const click = e => {
+    const b = e.target.closest('[data-about]'); if (b) openAsk({label: b.dataset.name, do: {kind: 'about', who: {sym: b.dataset.about, market: 'india', name: b.dataset.name}}});
+    if (e.target.closest('[data-next]')) chaps[Math.min(chaps.length - 1, at + 1)].scrollIntoView({behavior: 'smooth'});
+    if (e.target.closest('[data-desk]')) { const d = v.querySelector('#desk'); d.scrollIntoView({behavior: 'smooth'}); d.focus({preventScroll: true}); }
+  };
+  sec.addEventListener('click', click);
+  return () => { io.disconnect(); sec.removeEventListener('click', click); text.querySelectorAll('.chap:not(.hero5)').forEach(x => x.remove()); sec.querySelector('.flightcue')?.remove(); };
+}
+// ---------------------------------------------------------------- the tape: live coin prices, which this site may show as they happen
+function tape() {
+  const l = D.market?.crypto || []; if (!l.length) return '';
+  const one = dup => l.map(r => { const q = quote(r.sym), p = q?.price ?? r.price, c = q?.open24 ? (q.price / q.open24 - 1) * 100 : r.chg; return `<a href="#/discover/${esc(r.sym)}" ${dup ? 'tabindex="-1"' : ''}><b>${esc(r.sym)}</b><span class="num" data-px="${esc(r.sym)}">${p ? fmtMoney(p, 'crypto') : '–'}</span><span class="num ${cls(c)}" data-chg="${esc(r.sym)}">${c != null ? pct(c) : ''}</span></a>`; }).join('');
+  return `<section class="tape bleed" aria-label="${esc(t('tp.label'))}"><button type="button" class="tapebtn" aria-label="${esc(t('tp.pause'))}">${icon('pause')}</button><div class="tapeview"><div class="tapeline"><div>${one()}</div><div aria-hidden="true">${one(true)}</div></div></div></section>`;
+}
+function bindTape(v) {
+  const el = v.querySelector('.tape'); if (!el) return () => {};
+  const b = el.querySelector('.tapebtn'), set = on => { el.classList.toggle('still', !on); b.innerHTML = icon(on ? 'pause' : 'play'); b.setAttribute('aria-label', t(on ? 'tp.pause' : 'tp.play')); store.set('tape', on); };
+  set(store.get('tape', true)); b.addEventListener('click', () => set(el.classList.contains('still')));
+  const io = new IntersectionObserver(es => el.classList.toggle('off', !es[es.length - 1].isIntersecting)); io.observe(el);
+  return () => io.disconnect();
+}
+
 export function render(v) {
   const s = settings();
   let market = s.homeMarket === 'crypto' || !tradable('india') ? 'crypto' : 'india';
   const offs = [];
   let stage = null, dead = false;
-  v.innerHTML = `<section class="hero5"><div class="herotext"><h1>${t('h4.h1').split('|').map(x => `<span>${esc(x)}</span>`).join(' ')}</h1><p class="say">${esc(t('h4.say'))}</p>${askButton()}<div class="tries" id="heroq"></div><div class="row heroact"><button type="button" class="btn sun" data-tour>${icon('play')}${esc(t('h4.watch'))}</button><a class="btn" href="#/studio">${esc(t('nav.studio'))}</a></div></div><div id="stagehost" class="herocity"></div></section><section class="section" id="foresee"></section><div id="homebody"></div>`;
-  const body = v.querySelector('#homebody'), host = v.querySelector('#stagehost');
-  const flat = () => loadFive().then(d => { if (!dead) stage = mountStage(host, d.markets.india, {onPick: () => { location.hash = '#/map'; }}); }).catch(() => host.remove());
+  const flown = !!store.get('flown', false);
+  v.innerHTML = `<section class="flight bleed" aria-label="${esc(t('nav.map'))}"><div class="flightstage"><div id="stagehost" class="herocity"></div></div>
+    <div class="flighttext"><div class="chap hero5"><div class="herotext"><h1>${t('h4.h1').split('|').map(x => `<span>${esc(x)}</span>`).join(' ')}</h1><p class="say">${esc(t('h4.say'))}</p>${askButton()}<div class="tries" id="heroq"></div><div class="row heroact"><button type="button" class="btn sun" data-tour>${icon('play')}${esc(t('h4.watch'))}</button><a class="btn" href="#/studio">${esc(t('nav.studio'))}</a></div></div></div></div></section>
+    ${tape()}<div id="desk" tabindex="-1"></div><section class="section" id="foresee"></section><div id="homebody"></div>`;
+  const body = v.querySelector('#homebody'), host = v.querySelector('#stagehost'), text = v.querySelector('.flighttext');
+  const flat = () => { if (dead) return; v.querySelector('.flight').classList.add('flat'); text.querySelectorAll('.chap:not(.hero5),.flightcue').forEach(x => x.remove()); loadFive().then(d => { if (!dead) stage = mountStage(host, d.markets.india, {onPick: () => { location.hash = '#/map'; }}); }).catch(() => host.remove()); };
   loadHistory('india').then(h => {
     if (dead) return;
-    try { stage = mountCity(host, h, {hero: true, onPick: r => openAsk({label: r.name, do: {kind: 'about', who: {sym: r.sym, market: 'india', name: r.name}}})}); } catch (e) { console.warn('3D is not available here:', e); stage = null; }
-    if (!stage) flat(); else host.addEventListener('citylost', flat, {once: true});
+    try { stage = mountCity(host, h, {hero: true, cover: () => wide() ? 0 : (v.querySelector('.heroact')?.getBoundingClientRect().bottom ?? 0) - host.getBoundingClientRect().top, onPick: r => openAsk({label: r.name, do: {kind: 'about', who: {sym: r.sym, market: 'india', name: r.name}}})}); } catch (e) { console.warn('3D is not available here:', e); stage = null; }
+    if (!stage) return flat();
+    host.addEventListener('citylost', () => { if (dead) return; stage = null; flat(); }, {once: true});
+    let off = null; const fly = () => { off?.(); off = flight(v, text, h, () => stage); };
+    offs.push(() => off?.());
+    if (!flown) fly(); else { v.querySelector('.heroact').insertAdjacentHTML('beforeend', `<button type="button" class="linkbtn" data-again>${icon('refresh')}${esc(t('fl.again'))}</button>`); v.querySelector('[data-again]').addEventListener('click', e => { e.currentTarget.remove(); fly(); text.querySelector('[data-ch="1"]')?.scrollIntoView({behavior: 'smooth'}); }); }
   }).catch(flat);
+  offs.push(bindTape(v)); const m1 = setTimeout(() => { const x = v.querySelector('#mood'); if (x) x.outerHTML = moodCard(market); }, 3000); offs.push(() => clearTimeout(m1));
   askReady().then(() => { if (dead) return; const q = foresee(3), el = v.querySelector('#heroq'); el.innerHTML = q.map((x, i) => `<button type="button" class="chipbtn" data-hq="${i}">${esc(x.label)}</button>`).join(''); el.addEventListener('click', e => { const b = e.target.closest('[data-hq]'); if (b) { const x = q[+b.dataset.hq]; x.do.kind === 'nav' ? location.hash = '#/' + x.do.to : openAsk(x); } }); }).catch(() => {});
   mountForesee(v.querySelector('#foresee'));
   body.addEventListener('click', e => { if (e.target.closest('[data-setup]')) import('./onboarding.js').then(m => m.start()); });
@@ -112,7 +183,7 @@ export function render(v) {
   draw();
   onSeg(v, 'hm', val => { market = val; setSettings({homeMarket: val}); draw(); });
   offs.push(bindLive(v));
-  const tick = setInterval(() => { const el = v.querySelector('#clockrow'); if (el) el.innerHTML = clockRow(nseStatus(new Date(), newestStockDay() || null), engineAgeMs()); }, 15000);
+  const tick = setInterval(() => { const el = v.querySelector('#clockrow'); if (el) el.innerHTML = clockRow(nseStatus(new Date(), newestStockDay() || null), engineAgeMs()); const md = v.querySelector('#mood'); if (md) md.outerHTML = moodCard(market); }, 15000);
   const redraw = () => draw();
   addEventListener('t2:data', redraw);
   offs.push(on('paper:changed', () => { const el = v.querySelector('#wallet'); if (el) { el.outerHTML = walletCard(market); animateNumbers(v); } }));
@@ -153,11 +224,11 @@ function moodCard(market) {
   if (!list.length) return `<div class="card">${empty(esc(t('home.noData')))}</div>`;
   const up = list.filter(r => chg(r) > 0).length, frac = up / list.length;
   const sorted = [...list].sort((a, b) => chg(b) - chg(a)), best = sorted[0], worst = sorted[sorted.length - 1];
-  return `<div class="card"><div class="cardhead"><h3>${icon('trend')} ${esc(t('home.mood'))}</h3></div>
+  return `<div class="card" id="mood"><div class="cardhead"><h3>${icon('trend')} ${esc(t('home.mood'))}</h3></div>
     <div class="row" style="gap:18px;align-items:center">${gaugeSVG(frac, 150)}
       <div class="grow"><div class="mid">${Math.round(frac * 100)}%</div><div class="small muted">${esc(t(market === 'india' ? 'home.breadth' : 'home.breadthC', {up, n: list.length}))}</div></div></div>
     <div class="divider"></div><div class="small muted" style="margin-bottom:6px">${esc(t('home.biggest'))}</div>
-    <div class="row between small"><span>${esc(best.name)} <b class="up num">${pct(chg(best))}</b></span><span>${esc(worst.name)} <b class="dn num">${pct(chg(worst))}</b></span></div>
+    <div class="row between small"><span>${esc(best.name)} <b class="${cls(chg(best))} num">${pct(chg(best))}</b></span><span>${esc(worst.name)} <b class="${cls(chg(worst))} num">${pct(chg(worst))}</b></span></div>
     <p class="small faint" style="margin:10px 0 0">${esc(t('home.moodNote'))}</p></div>`;
 }
 function learnCard() {

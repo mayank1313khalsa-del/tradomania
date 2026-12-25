@@ -15,7 +15,7 @@ qualification and deposit rules need checking there before any registration.
 
 ## Two ways to earn
 
-Version 4.0 takes the first.
+Tradomania takes the first.
 
 1. **Education.** Sell lessons, tools and tests on data at least 30 days old. No tips and no promises of profit.
 2. **Research.** Sell stock picks. This needs SEBI research analyst registration first.

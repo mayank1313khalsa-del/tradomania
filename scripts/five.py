@@ -7,7 +7,7 @@
 What it does. FAMILY is a fixed list of 192 simple monthly rules (scripts/panel.py explains one). Every
 December the bot scores each rule on all the history up to that day, after charges, keeps the best tenth,
 and for the next year holds the average of what those rules would hold. The five names with the largest
-share are the "top five". Nothing is copied from another project; docs/4.0/BOTS.md says where ideas came from.
+share are the "top five". Nothing is copied from another project; docs/product/BOTS.md says where ideas came from.
 
 How it is tested:
   - walk-forward: each year is traded only with rules chosen on the years before it;
@@ -20,7 +20,7 @@ How it is tested:
     "edge" is only true when that interval is above zero and 95% of random portfolios are beaten.
 
 Indian prices from the last LAG_DAYS days are dropped before anything is computed, so no published
-file can hold them (docs/4.0/SEBI.md).
+file can hold them (docs/product/SEBI.md).
 """
 import argparse
 import concurrent.futures
@@ -47,7 +47,7 @@ VERSION = "five-5.0.0"
 CAPITAL = {"india": 100000.0, "crypto": 1000.0}
 TOP = 5
 # Prices of listed shares are used only when at least this many days old (SEBI circular of 8 May 2026,
-# "Norms for sharing and usage of price data for educational purposes"; docs/4.0/SEBI.md).
+# "Norms for sharing and usage of price data for educational purposes"; docs/product/SEBI.md).
 LAG_DAYS = {"india": int(os.environ.get("TM_FIVE_LAG_DAYS", "31")), "crypto": 0}
 SEED = 19
 RANDOM_RUNS = 300

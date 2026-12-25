@@ -12,6 +12,7 @@ import {symRow, onRowClick, bindLive, fmtPx, fmtLevel, quoteLabel, quoteDot, mar
 import {nseStatus, fmtIST} from '../core/clock.js';
 
 add({
+  'disc.moves': ['The latest one-day move of every name here, best to worst', 'यहाँ हर नाम की ताज़ा एक दिन की चाल, सबसे अच्छी से सबसे बुरी', 'Yahan har naam ki latest one-day move, best se worst'], 'disc.updn': ['{u} up, {d} down', '{u} ऊपर, {d} नीचे', '{u} upar, {d} neeche'],
   'disc.title': ['Discover', 'खोजें', 'Discover'], 'disc.sub': ['Every stock, index and coin we follow. Tap one to see its chart and the basics.', 'हर शेयर, इंडेक्स और कॉइन जिन्हें हम देखते हैं। चार्ट और बुनियादी बातें देखने के लिए टैप करें।', 'Har stock, index aur coin jo hum follow karte hain. Chart aur basics dekhne ke liye tap karo.'],
   'disc.all': ['All', 'सभी', 'Sab'], 'disc.stocks': ['Stocks', 'शेयर', 'Stocks'], 'disc.indices': ['Indices', 'इंडेक्स', 'Indices'], 'disc.crypto': ['Crypto', 'क्रिप्टो', 'Crypto'], 'disc.demo': ['Demo', 'डेमो', 'Demo'],
   'disc.sort': ['Sort', 'क्रम', 'Sort'], 'disc.movers': ['Biggest moves', 'सबसे बड़ी चाल', 'Sabse badi chaal'], 'disc.name': ['Name', 'नाम', 'Naam'], 'disc.gainers': ['Up most', 'सबसे ज़्यादा ऊपर', 'Sabse zyada upar'], 'disc.losers': ['Down most', 'सबसे ज़्यादा नीचे', 'Sabse zyada neeche'],
@@ -38,7 +39,7 @@ export function render(v, [sym]) {
   let filter = 'all', sort = 'movers', q = '';
   const offs = [];
   v.innerHTML = `<div class="pagehead"><div><h1>${esc(t('disc.title'))}</h1><p>${esc(t('disc.sub'))}${education() ? ' ' + esc(t('data.eduNote')) : ''}</p></div></div>
-    <div class="stack" style="gap:12px"><div class="inputwrap">${icon('search')}<input class="input" id="dq" placeholder="${esc(t('pick.ph'))}" autocomplete="off" aria-label="${esc(t('c.search'))}"></div>
+    <figure class="moves" id="moves"></figure><div class="stack" style="gap:12px"><div class="inputwrap">${icon('search')}<input class="input" id="dq" placeholder="${esc(t('pick.ph'))}" autocomplete="off" aria-label="${esc(t('c.search'))}"></div>
     <div class="row between">${seg('df', [['all', t('disc.all')], ['stock', t('disc.stocks')], ['index', t('disc.indices')], ['crypto', t('disc.crypto')], ['demo', t('disc.demo')]], filter)}
     <label class="row small muted" style="gap:8px">${esc(t('disc.sort'))}<select class="input" id="ds" style="min-height:38px;width:auto;font-size:14px"><option value="movers">${esc(t('disc.movers'))}</option><option value="gainers">${esc(t('disc.gainers'))}</option><option value="losers">${esc(t('disc.losers'))}</option><option value="name">${esc(t('disc.name'))}</option></select></label></div></div>
     <div class="card" style="margin-top:14px;padding:6px 12px"><ul class="list" id="dl"></ul></div><p class="small faint" id="dc"></p>
@@ -50,7 +51,10 @@ export function render(v, [sym]) {
     rows.sort(sort === 'name' ? (a, b) => (a.name || a.sym).localeCompare(b.name || b.sym) : sort === 'gainers' ? (a, b) => chg(b) - chg(a) : sort === 'losers' ? (a, b) => chg(a) - chg(b) : (a, b) => Math.abs(chg(b)) - Math.abs(chg(a)));
     v.querySelector('#dl').innerHTML = rows.length ? rows.map(r => symRow(r)).join('') : `<li>${empty(esc(t('pick.none', {q})))}</li>`;
     v.querySelector('#dc').textContent = t('disc.count', {n: rows.length});
+    const by = rows.map(r => [r, chg(r)]).filter(x => Number.isFinite(x[1])).sort((a, b) => b[1] - a[1]), top = Math.max(1, ...by.map(x => Math.abs(x[1]))), box = v.querySelector('#moves');
+    box.innerHTML = by.length > 7 ? `<div class="bars" role="img" aria-label="${esc(t('disc.moves'))}">${by.map(([r, c], i) => `<a href="#/discover/${encodeURIComponent(r.sym)}" tabindex="-1" data-tip="${esc((r.name || r.sym) + '  ' + pct(c))}" class="${cls(c)}" style="--h:${(Math.abs(c) / top).toFixed(3)};--i:${i}"><i></i></a>`).join('')}</div><figcaption><span>${esc(t('disc.moves'))}</span><b id="movetip">${esc(t('disc.updn', {u: by.filter(x => x[1] > 0).length, d: by.filter(x => x[1] < 0).length}))}</b></figcaption>` : '';
   };
+  v.querySelector('#moves').addEventListener('pointerover', e => { const a = e.target.closest('[data-tip]'); if (a) v.querySelector('#movetip').textContent = a.dataset.tip; });
   v.querySelector('#dq').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
   v.querySelector('#ds').addEventListener('change', e => { sort = e.target.value; draw(); });
   onSeg(v, 'df', val => { filter = val; draw(); });

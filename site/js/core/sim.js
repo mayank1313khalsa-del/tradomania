@@ -1,6 +1,6 @@
 // The Time Machine, in the browser. Same method as scripts/strategies.py time_machine:
 // rebuild the rest of the session many times from the stock's own past 5-minute bars, then check
-// stop first / target first / neither, and price every exit after costs (docs/3.0/CALC_SPEC.md).
+// stop first / target first / neither, and price every exit after costs (docs/engine/CALC_SPEC.md).
 //   replayNet  3.0: block bootstrap (runs of bars copied from one past session, so a quiet or a
 //              wild afternoon stays quiet or wild), fills and costs from quant.js, net R, expected
 //              shortfall, and more paths until the standard error is small enough.

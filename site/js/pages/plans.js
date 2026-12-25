@@ -1,4 +1,4 @@
-// Plans: what each level includes. Payment stays off until the owner sets it up in config.js (docs/4.0/LAUNCH.md).
+// Plans: what each level includes. Payment stays off until the owner sets it up in config.js (docs/product/LAUNCH.md).
 import {t, add, tri} from '../core/i18n.js';
 import {settings, LEVELS} from '../core/store.js';
 import {esc} from '../core/util.js';

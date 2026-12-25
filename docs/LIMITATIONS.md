@@ -8,7 +8,7 @@ same things where they matter: next to the number, in "Show me how", and in Sett
 
 - **NSE prices are at least 31 days old, and unofficial.**
   - They come from Yahoo Finance's free chart service. `scripts/education.py` removes everything newer before the
-    site is published ([4.0/SEBI.md](4.0/SEBI.md)).
+    site is published ([product/SEBI.md](product/SEBI.md)).
   - Each price shows its date. An analysis of an Indian share is a case study of that day, not a plan.
   - The 5-minute bars reach back about 84 days, so about 40 sessions are left after the cut.
   - News, scans and picks for Indian shares are not published, because they would be newer than the prices.
@@ -61,7 +61,7 @@ shown. It does not mean the trade will work.
 
 ## Paper trading
 
-- **Crypto and the Demo market only.** Practice trading on NSE shares is off in 4.0. The NSE rules below still apply to
+- **Crypto and the Demo market only.** Practice trading on NSE shares is off. The NSE rules below still apply to
   accounts opened in an earlier version, which can be read but not traded.
 - **Fills are simulated.**
   - Market orders fill at the quote. Crypto uses the live best bid or ask; an order larger than the
@@ -109,7 +109,7 @@ shown. It does not mean the trade will work.
 - The optional Supabase backend has been tested against an in-memory database and a local stand-in,
   but not against a real Supabase project (that needs the owner's account).
 - The help bot's optional AI answers (`supabase/functions/help`) have never been run on a server. See
-  [HELP.md](4.0/HELP.md).
+  [HELP.md](product/HELP.md).
 
 ## What it costs to run
 

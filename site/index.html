@@ -6,12 +6,12 @@
 <title>Tradomania · Learn, research and practise trading</title>
 <meta name="description" content="Fly through 14 years of the Indian share market in 3D, ask it anything, and test your own bot in plain words. Learn from zero and practise crypto with paper money. Educational only.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0b0c11">
+<meta name="theme-color" content="#08090d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314161e'/%3E%3Cg fill='none' stroke='%23ffc53d' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M11 6v4M11 20v6M21 7v3M21 22v4'/%3E%3Crect x='8.5' y='10' width='5' height='10' rx='1.2'/%3E%3Crect x='18.5' y='10' width='5' height='12' rx='1.2'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,400..700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 <link rel="modulepreload" href="js/main.js">
 <script>
@@ -31,13 +31,13 @@
     function stuck() {
       if (document.querySelector('.app')) return;
       var el = document.getElementById('boot'); if (!el) return;
-      el.innerHTML = 'Tradomania did not start. Check your connection and reload. If the site was just updated, your browser may still hold part of the old version: reload once more in a minute.<br><button type="button" onclick="location.reload()" style="margin-top:14px;padding:10px 18px;border-radius:10px;border:0;background:#ffc53d;color:#231600;font:600 15px system-ui,sans-serif;cursor:pointer">Reload</button>';
+      el.innerHTML = 'Tradomania did not start. Check your connection and reload. If the site was just updated, your browser may still hold some old files: reload once more in a minute.<br><button type="button" onclick="location.reload()" style="margin-top:14px;padding:10px 18px;border-radius:10px;border:0;background:#ffc53d;color:#231600;font:600 15px system-ui,sans-serif;cursor:pointer">Reload</button>';
     }
     addEventListener('error', function () { setTimeout(stuck, 2000); });
     addEventListener('load', function () { setTimeout(stuck, 15000); });
   })();
 </script>
-<noscript><p style="padding:24px;color:#e9eef7;background:#0b0c11;font-family:system-ui">Tradomania needs JavaScript. Turn it on for this site and reload.</p></noscript>
+<noscript><p style="padding:24px;color:#e9eef7;background:#08090d;font-family:system-ui">Tradomania needs JavaScript. Turn it on for this site and reload.</p></noscript>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

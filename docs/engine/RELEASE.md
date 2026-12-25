@@ -20,7 +20,7 @@ about whether a strategy makes money.
 
 | Part | Status | Evidence |
 | --- | --- | --- |
-| Shared calculation spec (net EV, break-even, expected shortfall, uncertainty) | Verified | docs/3.0/CALC_SPEC.md; Python and JS give the same results on shared cases |
+| Shared calculation spec (net EV, break-even, expected shortfall, uncertainty) | Verified | docs/engine/CALC_SPEC.md; Python and JS give the same results on shared cases |
 | Data verification and quarantine | Verified | Intelligence Centre stage 2 on the live run: 85 clean, 2 with warnings, 0 quarantined |
 | Strategy Lab (10 strategies, walk-forward, purge and embargo, Holm, bootstrap, random-entry) | Verified | site/data/lab.json, run daily in Actions; champion is cash |
 | Comparison A to G on the same unseen data | Verified | Tables below |
@@ -32,7 +32,7 @@ about whether a strategy makes money.
 | Cloud accounts and server-checked orders (Supabase) | Requires configuration | Code and migrations ready; needs the owner's Supabase project (docs/BACKEND.md) |
 | Continuous background monitoring of personal accounts | Requires configuration | Only with Supabase switched on (every-minute worker) |
 | News checks | Implemented, Tested | Headlines are untrusted data, keyword tone only, never instructions |
-| Design (Unslop, Hallmark), contrast WCAG AA in both themes | Verified | docs/3.0/PLUGINS.md; token suite checks every pair |
+| Design (Unslop, Hallmark), contrast WCAG AA in both themes | Verified | docs/engine/PLUGINS.md; token suite checks every pair |
 | Eight sections, More menu, Beginner mode default, three languages | Verified | Browser journeys below |
 | Real-money trading | Blocked | Switched off by design, and stays off |
 
@@ -95,7 +95,7 @@ it is not evidence. Crypto has only about 30 days of intraday data, so its compa
 | Unslop | Used | A full review pass across the site |
 | Hallmark | Used | Audit and polish; its fresh-context review and lint were not run (no subagents asked for, no Node) |
 
-Details: docs/3.0/PLUGINS.md.
+Details: docs/engine/PLUGINS.md.
 
 ## What needs you
 

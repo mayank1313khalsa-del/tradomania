@@ -11,12 +11,12 @@ outside), **experimental** (built, kept apart from the live engine until it has 
 
 - [x] Backup branches pushed: `backup/pre-3.0-2026-12-19`, `backup/state-2026-12-19`
 - [x] Baseline: 337 Python tests pass; 55,154 generated web cases pass
-- [x] Audit and classification: docs/3.0/AUDIT.md
-- [x] Plugin discovery: docs/3.0/PLUGINS.md
+- [x] Audit and classification: docs/engine/AUDIT.md
+- [x] Plugin discovery: docs/engine/PLUGINS.md
 
 ## Phase B: money maths and data integrity
 
-- [x] One calculation spec (docs/3.0/CALC_SPEC.md), mirrored in `scripts/quant.py` and `site/js/core/quant.js`; 11,000+ generated cases agree (webtests/suites/quant.js)
+- [x] One calculation spec (docs/engine/CALC_SPEC.md), mirrored in `scripts/quant.py` and `site/js/core/quant.js`; 11,000+ generated cases agree (webtests/suites/quant.js)
 - [x] Net expected value after fees, spread, slippage, stop gaps and timed exits; break-even, ES, return on capital, uncertainty
 - [x] Engine: entries gated on net, out-of-sample evidence; no in-sample winner reporting
 - [x] Engine: completed candles only; executed rule = tested rule
@@ -52,13 +52,13 @@ outside), **experimental** (built, kept apart from the live engine until it has 
       on all four surfaces of both themes: the faint grey in both, and emerald, cyan, red and
       amber in the light theme had been between 3.1 and 4.7)
 - [x] Eight sections, More menu on phones, System Health / Trust Centre
-- [x] Intelligence Centre network with real steps; Hairline figure (docs/3.0/PLUGINS.md)
+- [x] Intelligence Centre network with real steps; Hairline figure (docs/engine/PLUGINS.md)
 - [x] Beginner answers on every analysis (each of the 11 steps has a plain explanation, and the summary is in plain words)
 
 ## Phase G: Unslop and Hallmark reviews
 
-- [x] Unslop pass (docs/3.0/PLUGINS.md)
-- [x] Hallmark critique and polish (docs/3.0/PLUGINS.md)
+- [x] Unslop pass (docs/engine/PLUGINS.md)
+- [x] Hallmark critique and polish (docs/engine/PLUGINS.md)
 
 ## Phase H: tests and browser journeys
 
@@ -72,7 +72,7 @@ outside), **experimental** (built, kept apart from the live engine until it has 
 
 ## Phase J: deployment, docs, rollback
 
-- [x] Deploy and rollback steps, costs, API requirements, final report (docs/3.0/RELEASE.md)
+- [x] Deploy and rollback steps, costs, API requirements, final report (docs/engine/RELEASE.md)
 - [ ] Merge into main (waiting for the owner's approval)
 
 ## Log
@@ -95,11 +95,11 @@ outside), **experimental** (built, kept apart from the live engine until it has 
   buttons with glows, the sparkle logo, pulsing dots, uppercase labels, emoji icons). Hallmark's
   audit then fixed repeated page labels, boxes inside boxes, dot-joined lists, three inks below
   WCAG AA, colours written outside the tokens, and layout animation. Every change and every line
-  of copy that changed is listed in docs/3.0/PLUGINS.md.
+  of copy that changed is listed in docs/engine/PLUGINS.md.
 - 19 Dec 2026: phase H. Two new generated suites (number formats, design tokens) found a "-0"
   display and a 12:60 AM clock edge, both fixed. Browser journeys over 13 screens at eight widths
   found the phone tab label "Paper Trading" and three buttons wrapping, a crowded tablet header and
   a chart resize loop; fixed (short "Paper" label on the phone bar, shorter button copy, the header
   status shows from 1024 px, chart resizes wait a frame). Every width then came back clean.
 - 19 Dec 2026: phase J. Release report with every part's status, the A to G comparison and the
-  3.0 rollback (docs/3.0/RELEASE.md); README, DEPLOY, LIMITATIONS and TESTING updated.
+  3.0 rollback (docs/engine/RELEASE.md); README, DEPLOY, LIMITATIONS and TESTING updated.

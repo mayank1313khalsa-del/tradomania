@@ -1,7 +1,7 @@
 """Engine 3.0: the calculation spec, data checks, the breakout rule, walk-forward selection, the
 Time Machine, the forecast ledger, the risk veto and the paper broker's 3.0 fills.
 
-Software tests check that the code does what docs/3.0/CALC_SPEC.md says. They are not evidence that
+Software tests check that the code does what docs/engine/CALC_SPEC.md says. They are not evidence that
 any strategy makes money: that question is answered (or not) by the walk-forward record.
 """
 import copy

@@ -1,4 +1,4 @@
--- The help bot's open questions (optional, see docs/4.0/HELP.md). Counts questions per person and in total,
+-- The help bot's open questions (optional, see docs/product/HELP.md). Counts questions per person and in total,
 -- so that a day's bill has a ceiling. Questions themselves are never stored.
 create table if not exists public.help_use (
   day      date    not null default current_date,

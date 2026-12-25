@@ -15,7 +15,7 @@ add({
   'st.title': ['Settings', 'सेटिंग्स', 'Settings'], 'st.sub': ['Everything here is saved in this browser.', 'यहाँ सब कुछ इसी ब्राउज़र में सुरक्षित है।', 'Yahan sab kuch isi browser mein saved hai.'],
   'st.you': ['You', 'आप', 'Aap'], 'st.name': ['Your first name (optional, for greetings)', 'आपका पहला नाम (वैकल्पिक, अभिवादन के लिए)', 'Aapka pehla naam (optional, greeting ke liye)'],
   'st.look': ['Look and language', 'रूप और भाषा', 'Look aur language'], 'st.theme': ['Theme', 'थीम', 'Theme'], 'st.mode': ['Mode', 'मोड', 'Mode'],
-  'st.modeNote': ['Beginner keeps five simple pages. Intermediate adds research and results. Elite shows everything. Switching never loses your progress.', 'शुरुआती में पाँच आसान पेज। मध्यम में रिसर्च और नतीजे। एलीट में सब कुछ। बदलने से प्रगति नहीं खोती।', 'Beginner mein paanch simple pages. Intermediate mein research aur results. Elite mein sab kuch. Badalne se progress nahi khoti.'],
+  'st.modeNote': ['Beginner keeps six simple pages. Intermediate adds research and results. Elite shows everything. Switching never loses your progress.', 'शुरुआती में छह आसान पेज। मध्यम में रिसर्च और नतीजे। एलीट में सब कुछ। बदलने से प्रगति नहीं खोती।', 'Beginner mein chhah simple pages. Intermediate mein research aur results. Elite mein sab kuch. Badalne se progress nahi khoti.'],
   'st.motion': ['Motion', 'मोशन', 'Motion'], 'st.motionFull': ['Full', 'पूरा', 'Full'], 'st.motionReduced': ['Reduced', 'कम', 'Kam'], 'st.motionNote': ['Reduced motion turns off animated charts, counters and transitions. Your device\'s reduce-motion setting is always respected.', 'कम मोशन एनिमेटेड चार्ट, गिनती और ट्रांज़िशन बंद करता है। आपके डिवाइस की reduce-motion सेटिंग हमेशा मानी जाती है।', 'Reduced motion animated charts, counters aur transitions band karta hai. Device ki reduce-motion setting hamesha maani jaati hai.'],
   'st.explain': ['Simple explanations under numbers', 'अंकों के नीचे आसान व्याख्या', 'Numbers ke neeche simple explanation'], 'st.lang': ['Language', 'भाषा', 'Language'],
   'st.analysis': ['Analysis defaults', 'विश्लेषण डिफ़ॉल्ट', 'Analysis defaults'], 'st.rules': ['Practice rules', 'अभ्यास नियम', 'Practice rules'],
@@ -43,7 +43,7 @@ const SOURCES = [
   ['News', 'Google News RSS and Yahoo Finance headlines, fetched by the engine for its 20 strongest candidates. Tone is a simple positive/negative word count.'],
   ['NSE holidays', '2026: NSE trading holiday circular. 2027: a tentative list, marked as such until NSE publishes its circular.'],
   ['Costs', 'Estimates for a typical Indian discount broker (brokerage ₹20 or 0.03%, STT, exchange charges, SEBI fee, stamp duty, GST, DP charge) and a 0.1% crypto fee, checked 18 Dec 2026.'],
-  ['Fonts', 'Instrument Sans, Bricolage Grotesque, JetBrains Mono and Noto Sans Devanagari via Google Fonts (SIL Open Font License).']
+  ['Fonts', 'Mona Sans, JetBrains Mono and Noto Sans Devanagari via Google Fonts (SIL Open Font License).']
 ];
 const LIMITS = [
   'NSE prices are delayed snapshots, not a live feed. There is no free NSE bid/ask, so NSE fills are estimated from the last price plus a spread and slippage.',
@@ -89,7 +89,7 @@ export function render(v) {
         <div class="divider"></div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" id="onb">${esc(t('st.onb'))}</button><button class="btn sm ghost" id="tour">${esc(t('st.tour'))}</button></div></div>
       <div class="card"><h3>${icon('book')} ${esc(t('st.sources'))}</h3><dl class="kv text">${[...(education() ? EDU_SOURCES : SOURCES.slice(0, 1)), ...SOURCES.slice(1)].map(([k, x]) => `<dt>${esc(k)}</dt><dd class="small">${esc(x)}</dd>`).join('')}</dl></div>
       <div class="card"><h3>${icon('warn')} ${esc(t('st.limits'))}</h3><ul class="small muted" style="padding-left:18px;margin:0">${[...(education() ? EDU_LIMITS : LIMITS.slice(0, 1)), ...LIMITS.slice(1)].map(x => `<li style="margin-bottom:6px">${esc(x)}</li>`).join('')}</ul></div>
-      <div class="card"><h3>${icon('info')} ${esc(t('st.about'))}</h3><p class="small muted">Tradomania 4.0${D.engine ? ', engine run ' + esc(D.engine.built_ist) : ''}</p><p class="small">${esc(t('st.disclaimer'))}</p></div>
+      <div class="card"><h3>${icon('info')} ${esc(t('st.about'))}</h3><p class="small muted">Tradomania${D.engine ? ' · ' + esc(D.engine.built_ist) : ''}</p><p class="small">${esc(t('st.disclaimer'))}</p></div>
     </div>
   </div>`;
   const $ = q => v.querySelector(q);

@@ -13,7 +13,7 @@ Each run (GitHub Actions: every 5 minutes in NSE hours, hourly otherwise):
                    walk-forward, pooled per market with a session bootstrap (strategies.py)
    6 Triggers      today's opening range and the first completed bar that closes above it
    7 Time Machine  block-bootstrap replays of the rest of the session for a fresh trigger
-   8 Gates, risk   every gate of docs/3.0/CALC_SPEC.md section 8; any failure is a rejection
+   8 Gates, risk   every gate of docs/engine/CALC_SPEC.md section 8; any failure is a rejection
    9 Broker        paper only: fills with spread, slippage and charges; stops, targets, flat-by
   10 Ledger        every forecast before its outcome, the outcome after, calibration scores
   11 Context       alerts, analyst scorecards, unusual volume, headlines (never a signal)

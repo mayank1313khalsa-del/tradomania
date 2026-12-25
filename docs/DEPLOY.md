@@ -50,7 +50,7 @@ site.
 
 - `index.html` is the app. In 3.0: Home, Discover, Intelligence (with Market analysis), AutoPilot,
   Paper Trading, Strategy Lab, Portfolio, Academy, plus Settings and System health.
-  How to roll back 3.0: [3.0/RELEASE.md](3.0/RELEASE.md).
+  How to roll back 3.0: [engine/RELEASE.md](engine/RELEASE.md).
 - The 1.x page was kept at `/legacy/` until 4.0, which removed it because it offered practice trades on NSE shares.
 - Old links (`#picks`, `#book`, `#desks`, `#SYMBOL` and so on) are redirected to their 2.0 pages.
 - Practice accounts are new (guest mode, in each browser). Nothing from 1.x is lost: 1.x kept no

@@ -1,6 +1,6 @@
 // The help bot's open questions: POST {text, past, lang} with the visitor's access token returns {say, show}.
 // Off until the owner deploys it and sets ANTHROPIC_API_KEY and HELP_MODEL, because every question costs money
-// and the model decides how much (docs/4.0/HELP.md). The key stays on the server. Both daily limits are checked before Claude is called.
+// and the model decides how much (docs/product/HELP.md). The key stays on the server. Both daily limits are checked before Claude is called.
 import Anthropic from "npm:@anthropic-ai/sdk@1";
 import { serviceClient } from "../_shared/db.ts";
 import { corsFor, json } from "../_shared/http.ts";
